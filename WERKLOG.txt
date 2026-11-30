@@ -315,3 +315,21 @@ UPDATE 30 NOVEMBER 2026 (6) - Klikken op een speler in "Fouten en kaarten"
   (actions doorgeven), live.test.ts. 317 tests slagen, build slaagt; in de browser bekeken.
 - Open: het venster is alleen lezen (aanpassen/verwijderen kan nog via de geschiedenis links).
   Kaart/stick niet bijgewerkt (niet aangesloten).
+
+
+UPDATE 30 NOVEMBER 2026 (7) - Map app\ voor testers via Git
+- Nieuwe map app\ in de repo: Start Backhand.bat, server.ps1, LEESMIJ.txt en site\
+  (kopie van de gebouwde dist, build van vandaag met alle wijzigingen hierboven).
+  Testers downloaden of clonen de repo en dubbelklikken op "Start Backhand.bat": opent
+  http://localhost:4173. Alleen Windows, geen installatie.
+- Anders dan de usbstick-versie gebruikt dit een kleine PowerShell-server (HttpListener)
+  in plaats van node.exe, zodat er geen groot bestand (~80 MB) in Git hoeft.
+  De server geeft alleen bestanden uit site\ (getest: sw.js, js, manifest, onbekend pad
+  geeft de app, ../ wordt geweigerd).
+- Updaten: npm run build, dan site\ vervangen door dist (zie CLAUDE.md), committen, pushen.
+- LET OP: de build bevat de Supabase-URL en de publieke (anon) sleutel uit .env.local,
+  zoals de usbstick-versie ook. .env.local zelf staat NIET in app\ of in git. Is de
+  repo openbaar, bedenk dan dat die URL en sleutel dan zichtbaar zijn (bedoeld voor
+  browsers; de beveiliging zit in de Supabase-regels). Maak de repo bij twijfel privé.
+- Nog niet getest: dubbelklikken op het .bat-bestand op een andere computer (alleen de
+  server is getest, zonder het browservenster te openen).

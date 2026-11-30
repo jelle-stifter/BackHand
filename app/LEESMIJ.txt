@@ -1,0 +1,24 @@
+BACKHAND - testversie (Windows)
+===============================
+
+Starten
+1. Dubbelklik op "Start Backhand.bat".
+2. Er opent een zwart venster en daarna je browser (Edge of Chrome) op
+   http://localhost:4173 . Laat het zwarte venster open zolang je de app gebruikt.
+3. Klaar met testen? Sluit het zwarte venster.
+
+Er is niets te installeren. Windows kan een waarschuwing tonen; kies dan "Toch uitvoeren".
+
+Je gegevens
+- Alles wat je invoert staat in de browser van deze computer (niet in deze map).
+- Gebruik altijd dezelfde browser, anders zie je je gegevens niet terug.
+- Maak af en toe een back-up (knop op het Overzicht).
+
+Nieuwe versie
+1. Haal de nieuwste versie op (git pull, of opnieuw downloaden).
+2. Start de app en ververs twee keer met Ctrl+Shift+R. De eerste keer toont de
+   browser nog de oude versie.
+
+Problemen
+- "Kan niet starten op poort 4173": de app staat al open in een ander zwart venster.
+- Blijft het wit? Druk op Ctrl+Shift+R.

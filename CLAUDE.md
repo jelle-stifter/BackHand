@@ -21,4 +21,5 @@ Handbal-statistiek-app (PWA). UI in het Nederlands, code in het Engels.
 ## Werkafspraken
 - Eerst bouwen en testen (`npm run build`, `npm test`) voordat je zegt dat iets klaar is. Meld ook wat je niet kon testen.
 - Kant-en-klare testversie: map `Backhand-App` op microSD (E:) en usbstick (F:), met `app\` = de `dist`-map. Na een wijziging opnieuw bouwen en kopiëren, en in het werklog zetten of de kaart/stick bijgewerkt is.
+- Testversie via Git: map `app\` in de repo (`Start Backhand.bat`, `server.ps1`, `LEESMIJ.txt` en `site\` = de gebouwde `dist`). Na een wijziging: `npm run build`, dan `site\` vervangen door de nieuwe `dist` (`Remove-Item app\site -Recurse; Copy-Item dist app\site -Recurse`), committen en pushen. Noteer dit in het werklog.
 - Geheime sleutels (`.env.local`) nooit in de kant-en-klare map of in git zetten.

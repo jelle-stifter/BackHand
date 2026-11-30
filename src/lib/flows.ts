@@ -9,8 +9,10 @@ export type FlowSpec =
   | { kind: 'penalty'; side: 'own' | 'opp' }
   /** One player only: miss, off target, pass error, ... (or the opponent's off target). */
   | { kind: 'single'; side: 'own' | 'opp'; type: ActionType }
-  /** The opponent's shot was stopped: pick our keeper. */
+  /** The opponent's shot was stopped: pick our keeper, the shooter and the position. */
   | { kind: 'save' }
+  /** A block: who blocked, who shot, from which position. `side` is the team of the blocker. */
+  | { kind: 'block'; side: 'own' | 'opp' }
   /** Card or 2 minutes: team, then player or staff member. */
   | { kind: 'card'; type: ActionType }
 
@@ -51,6 +53,9 @@ const OUTCOME2 = [
   { value: 'off', label: 'Niet op doel' },
 ]
 
+/** A Miss or "Niet op doel" also asks from which position the shot was taken. */
+const asksPosition = (type: ActionType) => type === 'shot' || type === 'off_target'
+
 /** All steps that are known so far; later steps depend on earlier answers. */
 export function stepsFor(spec: FlowSpec, a: Answers): Step[] {
   switch (spec.kind) {
@@ -72,19 +77,40 @@ export function stepsFor(spec: FlowSpec, a: Answers): Step[] {
             { key: 'player', title: 'Welke tegenstander scoorde?', kind: 'oppPlayer' },
             { key: 'position', title: 'Vanaf welke positie?', kind: 'position' },
           ]
-    case 'single':
-      return [
+    case 'single': {
+      const steps: Step[] = [
         {
           key: 'player',
           title: spec.side === 'own' ? 'Welke speler?' : 'Welke tegenstander?',
           kind: spec.side === 'own' ? 'ownPlayer' : 'oppPlayer',
         },
       ]
+      if (asksPosition(spec.type))
+        steps.push({ key: 'position', title: 'Vanaf welke positie?', kind: 'position' })
+      return steps
+    }
     case 'save':
       return [
         { key: 'keeper', title: 'Welke keeper stopte?', kind: 'ownKeeper' },
         { key: 'shooter', title: 'Welke tegenstander schoot?', kind: 'oppPlayer' },
+        { key: 'position', title: 'Vanaf welke positie werd er geschoten?', kind: 'position' },
       ]
+    case 'block': {
+      const own = spec.side === 'own'
+      return [
+        {
+          key: 'player',
+          title: own ? 'Welke eigen speler blokte?' : 'Welke tegenstander blokte?',
+          kind: own ? 'ownPlayer' : 'oppPlayer',
+        },
+        {
+          key: 'shooter',
+          title: own ? 'Welke tegenstander schoot?' : 'Welke eigen speler schoot?',
+          kind: own ? 'oppPlayer' : 'ownPlayer',
+        },
+        { key: 'position', title: 'Vanaf welke positie werd er geschoten?', kind: 'position' },
+      ]
+    }
     case 'card':
       return [
         { key: 'team', title: 'Welk team?', kind: 'team' },
@@ -114,10 +140,12 @@ export function stepsFor(spec: FlowSpec, a: Answers): Step[] {
           kind: own ? 'ownPlayer' : 'oppPlayer',
           quick: own,
         },
-        { key: 'outcome', title: 'Uitkomst', kind: 'choice', options: OUTCOME },
       ]
+      // Opponent's 7 meter: our keeper in goal, whatever the outcome.
+      if (!own)
+        steps.push({ key: 'keeper', title: 'Welke keeper stond in de goal?', kind: 'ownKeeper' })
+      steps.push({ key: 'outcome', title: 'Uitkomst', kind: 'choice', options: OUTCOME })
       if (a.outcome === 'stop') {
-        if (!own) steps.push({ key: 'keeper', title: 'Welke keeper stopte?', kind: 'ownKeeper' })
         steps.push({
           key: 'after',
           title: 'Wat gebeurde er na de stop?',
@@ -145,6 +173,32 @@ export function stepsFor(spec: FlowSpec, a: Answers): Step[] {
 
 export function nextStep(spec: FlowSpec, a: Answers): Step | null {
   return stepsFor(spec, a).find((s) => !(s.key in a)) ?? null
+}
+
+/**
+ * The "nog invullen" field that a step belongs to, so the coach can choose
+ * beforehand (match preparation) to skip it during the match.
+ */
+export function deferrableField(spec: FlowSpec, key: string): TodoField | undefined {
+  if (key === 'position' || key === 'position2') return 'positie'
+  if (key === 'assist') return 'assist'
+  if (key === 'keeper') return 'keeper'
+  if (key === 'shooter' && (spec.kind === 'save' || spec.kind === 'block')) return 'schutter'
+  return undefined
+}
+
+export const isDeferredKey = (spec: FlowSpec, key: string, deferred: TodoField[] | undefined) => {
+  const f = deferrableField(spec, key)
+  return f !== undefined && Boolean(deferred?.includes(f))
+}
+
+/** Answers the steps that the coach chose to fill in after the match ("Nog invullen"). */
+export function applyDeferred(spec: FlowSpec, a: Answers, deferred: TodoField[] | undefined): Answers {
+  if (!deferred || deferred.length === 0) return a
+  const out = { ...a }
+  for (let step = nextStep(spec, out); step && isDeferredKey(spec, step.key, deferred); step = nextStep(spec, out))
+    out[step.key] = TODO_ANSWER
+  return out
 }
 
 /** The key to remove when the user goes one step back. */
@@ -238,7 +292,8 @@ export function buildActions(spec: FlowSpec, a: Answers, ctx: FlowContext): Acti
           teamId: team(spec.side),
           playerId: id(a.player),
           type: spec.type,
-          todo: todo([skipped(a.player), 'speler']),
+          position: pos(a.position),
+          todo: todo([skipped(a.player), 'speler'], [skipped(a.position), 'positie']),
         },
       ]
     case 'save':
@@ -249,7 +304,20 @@ export function buildActions(spec: FlowSpec, a: Answers, ctx: FlowContext): Acti
           playerId: id(a.keeper),
           type: 'save',
           shooterId: id(a.shooter) || undefined,
-          todo: todo([skipped(a.keeper), 'speler'], [skipped(a.shooter), 'schutter']),
+          position: pos(a.position),
+          todo: todo([skipped(a.keeper), 'speler'], [skipped(a.shooter), 'schutter'], [skipped(a.position), 'positie']),
+        },
+      ]
+    case 'block':
+      return [
+        {
+          ...base,
+          teamId: team(spec.side),
+          playerId: id(a.player),
+          type: 'block',
+          shooterId: id(a.shooter) || undefined,
+          position: pos(a.position),
+          todo: todo([skipped(a.player), 'speler'], [skipped(a.shooter), 'schutter'], [skipped(a.position), 'positie']),
         },
       ]
     case 'card': {

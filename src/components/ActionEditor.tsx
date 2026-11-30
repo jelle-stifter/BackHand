@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { repo } from '../db/repo'
 import { ACTION_META, KEEPER_FACED_TYPES } from '../lib/actions'
-import { POSITIONS } from '../lib/positions'
+import { POSITION_ROWS, positionLabel } from '../lib/positions'
 import { ownTeamId } from '../lib/ownTeam'
 import { ACTION_TYPES, type Action, type ActionType, type Match, type PositionCode, type Player } from '../types'
 
-const POSITION_TYPES: ActionType[] = ['goal', 'penalty_goal', 'shot', 'off_target']
+const POSITION_TYPES: ActionType[] = ['goal', 'penalty_goal', 'shot', 'off_target', 'save', 'block']
+/** Stop and block have a shooter (the opponent whose shot was stopped). */
+const SHOOTER_TYPES: ActionType[] = ['save', 'block']
 
 /**
  * Change one action: type, player, keeper, shooter (after a stop) and
@@ -53,7 +55,7 @@ export default function ActionEditor({
         type,
         playerId,
         ...(faced ? { goalkeeperId: keeperId } : {}),
-        ...(action.type === 'save' ? { shooterId: shooterId || undefined } : {}),
+        ...(SHOOTER_TYPES.includes(action.type) ? { shooterId: shooterId || undefined } : {}),
         ...(POSITION_TYPES.includes(type) && position ? { position } : {}),
         ...(hasAssist
           ? {
@@ -100,7 +102,7 @@ export default function ActionEditor({
         </label>
         {!isStaff && (
           <label className={lbl}>
-            {action.type === 'save' ? 'Keeper' : 'Speler'}
+            {action.type === 'save' ? 'Keeper' : action.type === 'block' ? 'Speler die blokte' : 'Speler'}
             <select className={field} value={playerId} onChange={(e) => setPlayerId(e.target.value)}>
               <option value="">Nog invullen</option>
               {mine.map((p) => (
@@ -125,9 +127,9 @@ export default function ActionEditor({
             </select>
           </label>
         )}
-        {action.type === 'save' && (
+        {SHOOTER_TYPES.includes(action.type) && (
           <label className={lbl}>
-            Schutter (tegenstander)
+            Schutter
             <select className={field} value={shooterId} onChange={(e) => setShooterId(e.target.value)}>
               <option value="">Nog invullen</option>
               {opposing.map((p) => (
@@ -163,9 +165,10 @@ export default function ActionEditor({
               onChange={(e) => setPosition(e.target.value as PositionCode | '')}
             >
               <option value="">{action.todo?.includes('positie') ? 'Nog invullen' : 'Geen'}</option>
-              {POSITIONS.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.code} · {p.label}
+              {/* An older action may still have "7 meter" (P): keep it selectable. */}
+              {[...POSITION_ROWS.flat(), ...(action.position === 'P' ? (['P'] as const) : [])].map((code) => (
+                <option key={code} value={code}>
+                  {code} · {positionLabel(code)}
                 </option>
               ))}
             </select>

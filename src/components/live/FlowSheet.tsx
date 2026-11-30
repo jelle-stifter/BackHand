@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { repo } from '../../db/repo'
 import { ACTION_META } from '../../lib/actions'
 import {
+  applyDeferred,
   buildActions,
+  isDeferredKey,
   TODO_ANSWER,
   lastAnsweredKey,
   nextStep,
@@ -11,7 +13,7 @@ import {
   type Step,
 } from '../../lib/flows'
 import { opponentTeamId, ownSide, ownTeamId, shortName } from '../../lib/ownTeam'
-import { POSITIONS } from '../../lib/positions'
+import { POSITION_ROWS, positionLabel } from '../../lib/positions'
 import { validateOpponentInput } from '../../lib/prep'
 import type { Match, Player, Team } from '../../types'
 
@@ -30,6 +32,8 @@ function flowTitle(spec: FlowSpec): string {
       return '7 meter'
     case 'save':
       return 'Stop'
+    case 'block':
+      return 'Block'
     case 'single':
     case 'card':
       return ACTION_META[spec.type].label
@@ -175,7 +179,8 @@ export default function FlowSheet({
   getClockMs: () => number
   onClose: (message?: string) => void
 }) {
-  const [answers, setAnswers] = useState<Answers>({})
+  // Steps the coach chose to fill in later (match preparation) are answered by themselves.
+  const [answers, setAnswers] = useState<Answers>(() => applyDeferred(spec, {}, match.deferred))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -223,16 +228,20 @@ export default function FlowSheet({
 
   function answer(value: string) {
     if (!step || busy) return
-    const next = { ...answers, [step.key]: value }
+    const next = applyDeferred(spec, { ...answers, [step.key]: value }, match.deferred)
     setAnswers(next)
     if (nextStep(spec, next) === null) void commit(next)
   }
 
   function back() {
-    const key = lastAnsweredKey(spec, answers)
-    if (!key) return onClose()
     const next = { ...answers }
-    delete next[key]
+    // Skip over the steps that were answered by themselves.
+    for (;;) {
+      const key = lastAnsweredKey(spec, next)
+      if (!key) return onClose()
+      delete next[key]
+      if (!isDeferredKey(spec, key, match.deferred)) break
+    }
     setAnswers(next)
   }
 
@@ -298,19 +307,21 @@ export default function FlowSheet({
       case 'position':
         return (
           <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {POSITIONS.map((p) => (
-              <button
-                key={p.code}
-                type="button"
-                onClick={() => answer(p.code)}
-                className="min-h-[72px] rounded-lg border border-white/15 bg-white/10 px-2 font-semibold hover:bg-white/20 active:bg-white/30"
-              >
-                <span className="block text-xl font-extrabold">{p.code}</span>
-                <span className="block text-xs font-normal text-white/70">{p.label}</span>
-              </button>
-            ))}
-          </div>
+          {POSITION_ROWS.map((row, i) => (
+            <div key={i} className="grid grid-cols-6 gap-2">
+              {row.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => answer(code)}
+                  className="min-h-[72px] min-w-0 rounded-lg border border-white/15 bg-white/10 px-1 font-semibold hover:bg-white/20 active:bg-white/30"
+                >
+                  <span className="block text-xl font-extrabold">{code}</span>
+                  <span className="block truncate text-xs font-normal text-white/70">{positionLabel(code)}</span>
+                </button>
+              ))}
+            </div>
+          ))}
           <button
             type="button"
             onClick={() => answer(TODO_ANSWER)}

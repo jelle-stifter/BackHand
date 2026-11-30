@@ -28,4 +28,14 @@ describe('parseRoster', () => {
   it('ignores blank lines', () => {
     expect(parseRoster('\n\n3;Eva\n\n').entries).toHaveLength(1)
   })
+
+  it('accepts O (Opbouw) and H (Hoek) as player positions', () => {
+    const r = parseRoster('5;Anique;O\n8;Shelly;h\n9;Eva;hoek')
+    expect(r.errors).toEqual([])
+    expect(r.entries.map((e) => [e.position, e.isGoalkeeper])).toEqual([
+      ['Opbouw', false],
+      ['Hoek', false],
+      ['Hoek', false],
+    ])
+  })
 })

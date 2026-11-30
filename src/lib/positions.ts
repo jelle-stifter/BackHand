@@ -1,4 +1,4 @@
-import type { Action, PositionCode } from '../types'
+import type { Action, PlayerPositionCode, PositionCode } from '../types'
 import type { Point } from './court'
 
 export const POSITIONS: { code: PositionCode; label: string }[] = [
@@ -12,6 +12,23 @@ export const POSITIONS: { code: PositionCode; label: string }[] = [
   { code: 'CC', label: '2e Cirkel' },
   { code: 'Br', label: 'Break' },
   { code: 'P', label: 'Penalty 7 meter' },
+  { code: 'SMU', label: 'Snelle midden uit' },
+]
+
+/**
+ * The position table for a goal on the live screen, in two rows. "7 meter" (P)
+ * is no longer offered here (SMU took its place) but old actions keep P.
+ */
+export const POSITION_ROWS: PositionCode[][] = [
+  ['LH', 'LO', 'M', 'C', 'RO', 'RH'],
+  ['K', 'CC', 'Br', 'SMU'],
+]
+
+/** Positions a player can have: the shot positions plus the general Opbouw and Hoek. */
+export const PLAYER_POSITIONS: { code: PlayerPositionCode; label: string }[] = [
+  ...POSITIONS.filter((p) => p.code !== 'SMU'),
+  { code: 'O', label: 'Opbouw' },
+  { code: 'H', label: 'Hoek' },
 ]
 
 export function positionLabel(code: PositionCode | undefined): string {
@@ -34,6 +51,7 @@ export const POSITION_POINT: Record<PositionCode, Point> = {
   K: { x: 0.25, y: 0.5 },
   Br: { x: 0.9, y: 0.5 },
   P: { x: 0.825, y: 0.5 },
+  SMU: { x: 0.8, y: 0.5 },
 }
 
 /** The position that most of these goals came from (not the playing position). */
@@ -72,7 +90,7 @@ const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const ALIASES: Record<string, PositionCode> = { gk: 'K', doelman: 'K' }
 
 export type PositionResult =
-  | { ok: true; position: string; code?: PositionCode }
+  | { ok: true; position: string; code?: PlayerPositionCode }
   | { ok: false; error: string }
 
 /**
@@ -84,12 +102,12 @@ export function normalizePosition(input: string): PositionResult {
   const k = key(input)
   if (!k) return { ok: true, position: '' }
   const found =
-    POSITIONS.find((p) => key(p.code) === k || key(p.label) === k) ??
-    POSITIONS.find((p) => p.code === ALIASES[k])
+    PLAYER_POSITIONS.find((p) => key(p.code) === k || key(p.label) === k) ??
+    PLAYER_POSITIONS.find((p) => p.code === ALIASES[k])
   if (!found)
     return {
       ok: false,
-      error: `Onbekende positie "${input.trim()}". Kies uit: ${POSITIONS.map((p) => `${p.code} (${p.label})`).join(', ')}.`,
+      error: `Onbekende positie "${input.trim()}". Kies uit: ${PLAYER_POSITIONS.map((p) => `${p.code} (${p.label})`).join(', ')}.`,
     }
   return { ok: true, position: found.label, code: found.code }
 }

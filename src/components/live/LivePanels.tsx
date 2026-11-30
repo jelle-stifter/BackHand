@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { formatPenaltyTimes, type ActivePenalty } from '../../lib/clock'
-import type { ScorerRow } from '../../lib/live'
+import { ACTION_META } from '../../lib/actions'
+import { playerFoulActions, type FoulCardRow, type ScorerRow } from '../../lib/live'
+import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
-import type { Player, Team } from '../../types'
+import type { Action, Player, Team } from '../../types'
 
 function ScorerList({
   title,
@@ -36,7 +39,7 @@ function ScorerList({
                   </span>
                   <span className="shrink-0 tabular-nums">
                     <strong>
-                      {r.goals}/{r.onTarget}
+                      {r.goals}/{r.shots}
                     </strong>{' '}
                     <span className="text-white/70">{Math.round(r.pct * 100)}%</span>
                   </span>
@@ -123,5 +126,176 @@ export function PenaltyList({
         </ul>
       )}
     </section>
+  )
+}
+
+const CARD_BADGES: { key: 'yellow' | 'suspensions' | 'red' | 'blue'; label: string; bg: string; fg: string }[] = [
+  { key: 'yellow', label: 'Gele kaart', bg: '#eab308', fg: '#111' },
+  { key: 'suspensions', label: '2 minuten', bg: '#52525b', fg: '#fff' },
+  { key: 'red', label: 'Rode kaart', bg: '#dc2626', fg: '#fff' },
+  { key: 'blue', label: 'Blauwe kaart', bg: '#2563eb', fg: '#fff' },
+]
+
+function FoulList({
+  title,
+  color,
+  rows,
+  players,
+  onPick,
+}: {
+  title: string
+  color: string
+  rows: FoulCardRow[]
+  players: Player[]
+  onPick: (playerId: string) => void
+}) {
+  return (
+    <section aria-label={title}>
+      <h3
+        className="mb-1 inline-block rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wide"
+        style={{ background: color, color: textOn(color) }}
+      >
+        {title}
+      </h3>
+      {rows.length === 0 ? (
+        <p className="text-sm text-white/50">Nog geen fouten of kaarten</p>
+      ) : (
+        <ul className="space-y-1">
+          {rows.map((r) => {
+            const p = players.find((x) => x.id === r.playerId)
+            return (
+              <li key={r.playerId}>
+              <button
+                type="button"
+                onClick={() => onPick(r.playerId)}
+                aria-label={`Fouten van #${p?.number ?? '?'} ${p?.name ?? ''}`}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md bg-white/5 px-2 py-1.5 text-left text-sm hover:bg-white/10"
+                style={{ borderLeft: `4px solid ${color}` }}
+              >
+                <span className="min-w-0 truncate font-semibold">
+                  #{p?.number ?? '?'} <span className="font-normal text-white/70">{p?.name}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1 tabular-nums">
+                  <strong title="Fouten">{r.fouls}</strong>
+                  {CARD_BADGES.map((b) =>
+                    r[b.key] > 0 ? (
+                      <span
+                        key={b.key}
+                        title={b.label}
+                        className="rounded px-1.5 text-xs font-extrabold"
+                        style={{ background: b.bg, color: b.fg }}
+                      >
+                        {r[b.key]}
+                      </span>
+                    ) : null,
+                  )}
+                </span>
+              </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** What one player did wrong: counts per kind and every moment, in match order. */
+function FoulDetail({
+  player,
+  color,
+  actions,
+  onClose,
+}: {
+  player: Player | undefined
+  color: string
+  actions: Action[]
+  onClose: () => void
+}) {
+  const kinds = [...new Set(actions.map((a) => a.type))]
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Fouten van speler"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="flex-1 text-xl font-bold" style={{ borderLeft: `6px solid ${color}`, paddingLeft: '0.5rem' }}>
+            #{player?.number ?? '?'} {player?.name ?? 'Onbekend'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded-lg border border-white/25 px-4 font-semibold hover:bg-white/10"
+          >
+            Sluiten
+          </button>
+        </div>
+        {actions.length === 0 ? (
+          <p className="text-white/60">Geen fouten of kaarten.</p>
+        ) : (
+          <>
+            <ul className="mb-3 flex flex-wrap gap-2">
+              {kinds.map((k) => (
+                <li key={k} className="rounded-full bg-white/10 px-3 py-1 text-sm font-semibold">
+                  {ACTION_META[k].label}: {actions.filter((a) => a.type === k).length}
+                </li>
+              ))}
+            </ul>
+            <ul className="space-y-1">
+              {actions.map((a) => (
+                <li key={a.id} className="flex items-center gap-3 rounded-md bg-white/5 px-3 py-2 text-sm">
+                  <span className="tabular-nums text-white/60">{formatClock(a.matchClockMs)}</span>
+                  <span className="font-semibold">{ACTION_META[a.type].label}</span>
+                  <span className="ml-auto text-xs text-white/50">{a.period}e helft</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Side panel: mistakes (bold number) and cards per player, who makes the most mistakes. Tap a player for the details. */
+export function FoulsPanel({
+  opponent,
+  own,
+  players,
+  actions,
+  colors,
+}: {
+  opponent: FoulCardRow[]
+  own: FoulCardRow[]
+  players: Player[]
+  actions: Action[]
+  colors: { own: string; opp: string }
+}) {
+  const [picked, setPicked] = useState<string | null>(null)
+  const pickedPlayer = players.find((p) => p.id === picked)
+  return (
+    <aside
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl bg-black/25 p-3"
+      aria-label="Fouten en kaarten per speler"
+    >
+      <h2 className="text-xs font-bold uppercase tracking-widest text-white/60">Fouten en kaarten</h2>
+      <FoulList title="Tegenstander" color={colors.opp} rows={opponent} players={players} onPick={setPicked} />
+      <FoulList title="Eigen team" color={colors.own} rows={own} players={players} onPick={setPicked} />
+      {picked !== null && (
+        <FoulDetail
+          player={pickedPlayer}
+          color={pickedPlayer && own.some((r) => r.playerId === picked) ? colors.own : colors.opp}
+          actions={playerFoulActions(actions, picked)}
+          onClose={() => setPicked(null)}
+        />
+      )}
+    </aside>
   )
 }

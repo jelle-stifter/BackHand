@@ -13,7 +13,7 @@ import CompareBars from '../components/CompareBars'
 import ScoreFlow from '../components/ScoreFlow'
 import ScoreHero from '../components/ScoreHero'
 import { matchColors } from '../lib/teamColors'
-import { biggestLead, compareRows, scoreTimeline, topScorers } from '../lib/analysis'
+import { biggestLead, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
 import { TotalsTable } from '../components/StatsTables'
 import { hasPosition } from '../lib/court'
 import { isShot } from '../lib/shots'
@@ -104,7 +104,8 @@ function StatsScreen({
   const matchTeams = [match.homeTeamId, match.awayTeamId]
   const filtered = filterActions(actions, filter)
   const result = score(actions, match.homeTeamId, match.awayTeamId)
-  const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId)
+  const axis = timelineAxis(match)
+  const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId, axis.startMs)
   const lead = biggestLead(timeline)
   const scorers = topScorers(actions, 3)
 
@@ -119,7 +120,7 @@ function StatsScreen({
     : undefined
 
   const pTotals = playerTotals(filtered)
-  const tTotals = teamTotals(filtered)
+  const tTotals = teamTotals(filtered, matchTeams)
 
   // Player table: roster of the selected team(s)/player, zero rows included.
   const rosterRows = players
@@ -249,7 +250,9 @@ function StatsScreen({
             points={timeline}
             homeName={teamName(match.homeTeamId)}
             awayName={teamName(match.awayTeamId)}
-            boundaries={match.format === 2 ? [30 * 60_000] : [20 * 60_000, 40 * 60_000]}
+            boundaries={axis.boundaries}
+            clockStart={axis.startMs}
+            endMs={axis.endMs}
             homeColor={matchColors(match).home}
             awayColor={matchColors(match).away}
           />
@@ -419,7 +422,7 @@ function StatsScreen({
         <FieldPlayersTable groups={fieldGroups} />
         <p className="mt-2 text-xs text-slate-500">
           Klik op een naam of een waarde om de rij van die speler te markeren; klik nog eens om het op te heffen. Een
-          lege cel betekent: geen gegevens. Schotpercentage = totaal doelpunten / totaal schoten op doel.
+          lege cel betekent: geen gegevens. Schotpercentage = totaal doelpunten / totaal schoten.
         </p>
       </section>
 

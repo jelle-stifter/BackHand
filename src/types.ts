@@ -53,7 +53,9 @@ export type MatchFormat = 2 | 3
 export type Side = 'home' | 'away'
 
 /** Court position of a goal (dropdown on the live screen). */
-export type PositionCode = 'LH' | 'RH' | 'LO' | 'RO' | 'M' | 'C' | 'K' | 'CC' | 'Br' | 'P'
+export type PositionCode = 'LH' | 'RH' | 'LO' | 'RO' | 'M' | 'C' | 'K' | 'CC' | 'Br' | 'P' | 'SMU'
+/** A player's own position: all shot positions plus the general Opbouw (O) and Hoek (H). */
+export type PlayerPositionCode = PositionCode | 'O' | 'H'
 
 /** Fields that can be skipped during the match and filled in afterwards. */
 export type TodoField = 'speler' | 'keeper' | 'schutter' | 'assist' | 'positie'
@@ -92,7 +94,7 @@ export interface Player {
   /** Full position name (e.g. "Rechts Hoek"); empty = none. */
   position: string
   /** Abbreviation that belongs to `position` (e.g. "RH"). */
-  positionCode?: PositionCode
+  positionCode?: PlayerPositionCode
   isGoalkeeper: boolean
   schemaVersion: number
 }
@@ -118,6 +120,8 @@ export interface Match {
   reportNote?: string
   /** Own players that do not play, with the reason. Others are playing. */
   absent?: Record<string, AbsenceReason>
+  /** Chosen in the preparation: these questions are skipped live and filled in after the match. */
+  deferred?: TodoField[]
   /** The coach's own top 3 penalty takers (player ids, best first). */
   penaltyTakers?: string[]
   currentPeriod: number // 1-based
@@ -134,6 +138,10 @@ export interface Match {
    * other screens (or reloads the app).
    */
   clockStartedAt?: number
+  /** Real time (epoch ms) of the start whistle: the first time the clock was started. */
+  startedAt?: number
+  /** Real time (epoch ms) when each half ended, index 0 = first half. */
+  periodEnds?: number[]
   /** Timeouts per team with the clock moment (for the report only). */
   timeouts?: Timeout[]
   /** Online account (user id) that may score this match; set by a coach. */

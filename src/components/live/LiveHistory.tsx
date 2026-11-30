@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ActionEditor from '../ActionEditor'
 import { ACTION_META, SCORING_TYPES } from '../../lib/actions'
 import { byTime, missingFields, runningScores, TODO_LABEL } from '../../lib/history'
+import { ownTeamId } from '../../lib/ownTeam'
 import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
 import type { Action, ActionType, Match, Player } from '../../types'
@@ -45,6 +46,13 @@ export default function LiveHistory({
     return p ? `#${p.number} ${p.name}` : ''
   }
 
+  /** Our keeper in goal at a 7 meter of the opponent. */
+  const keeperOf = (a: Action) => {
+    if (!a.type.startsWith('penalty_') || !a.goalkeeperId || a.teamId === ownTeamId(match)) return ''
+    const k = players.find((x) => x.id === a.goalkeeperId)
+    return k ? ` · keeper #${k.number} ${k.name}` : ''
+  }
+
   return (
     <aside className="flex min-h-0 flex-col rounded-xl bg-black/25 p-2" aria-label="Actiegeschiedenis">
       <h3 className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">Geschiedenis</h3>
@@ -86,6 +94,7 @@ export default function LiveHistory({
                     <span className="min-w-0 flex-1 truncate">
                       {who(a) || (todo.includes('speler') ? '' : '—')}
                       {a.position ? ` · ${a.position}` : ''}
+                      {keeperOf(a)}
                     </span>
                   </span>
                   {todo.length > 0 && (

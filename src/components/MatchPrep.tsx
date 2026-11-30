@@ -12,8 +12,16 @@ import {
   setPenaltyTaker,
   validateOpponentInput,
 } from '../lib/prep'
-import { POSITIONS, normalizePosition } from '../lib/positions'
-import type { AbsenceReason, Match } from '../types'
+import { PLAYER_POSITIONS, normalizePosition } from '../lib/positions'
+import type { AbsenceReason, Match, TodoField } from '../types'
+
+/** Questions on the live screen that can be skipped beforehand and filled in after the match. */
+const DEFER_OPTIONS: { field: TodoField; label: string }[] = [
+  { field: 'positie', label: 'Positie (bij doelpunt, Miss, Niet op doel, Stop en Block)' },
+  { field: 'assist', label: 'Assist' },
+  { field: 'schutter', label: 'Schutter (bij Stop en Block)' },
+  { field: 'keeper', label: 'Keeper (bij Stop en 7 meter)' },
+]
 
 /** Code of a player's position; older free-text positions are recognised when they match. */
 const known = (p: { positionCode?: string; position: string }) => {
@@ -38,7 +46,7 @@ function PositionSelect({
   return (
     <select className="field w-full" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{legacy ? `${legacy} (kies een positie)` : 'Geen positie'}</option>
-      {POSITIONS.map((p) => (
+      {PLAYER_POSITIONS.map((p) => (
         <option key={p.code} value={p.code}>
           {p.label} ({p.code})
         </option>
@@ -209,6 +217,34 @@ export default function MatchPrep({ match }: { match: Match }) {
         <p className="mt-1 text-sm text-slate-600">
           Deze drie staan op het live-scherm bovenaan als snelkeuze bij een 7 meter.
         </p>
+      </section>
+
+      <section aria-label="Later invullen">
+        <h4 className="section-title mb-2">Later invullen</h4>
+        <p className="mb-2 text-sm text-slate-600">
+          Kies wat je tijdens de wedstrijd niet wilt invullen. Die vragen worden dan overgeslagen en staan
+          na de wedstrijd bij "Nog invullen" in het rapport.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {DEFER_OPTIONS.map((o) => (
+            <label key={o.field} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="checkbox"
+                checked={match.deferred?.includes(o.field) ?? false}
+                onChange={(e) => {
+                  const rest = (match.deferred ?? []).filter((f) => f !== o.field)
+                  void run(() =>
+                    repo.updateMatch(match.id, {
+                      deferred: e.target.checked ? [...rest, o.field] : rest,
+                    }),
+                  )
+                }}
+              />
+              {o.label}
+            </label>
+          ))}
+        </div>
       </section>
 
       <section aria-label="Tegenstander">

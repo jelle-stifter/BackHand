@@ -42,7 +42,7 @@ export function FieldPlayersTable({ groups, label = 'Veldspelers' }: { groups: F
     '7m-doelpunt',
     '7m-stop',
     '7m niet op doel',
-    'Totaal schoten op doel',
+    'Totaal schoten',
     'Schotpercentage',
     'Assists',
     '7m gekregen',
@@ -119,7 +119,7 @@ function GroupRows({
           <SelectableRow key={r.key} id={r.key} label={r.label} selected={selected === r.key} toggle={toggle}>
             {cells.map(([cell, suffix], i) => (
               <td key={i} className={suffix ? `${num} stat-pct` : num}>
-                {showCell(cell, suffix)}
+                {cell === null && suffix === '%' ? '-' : showCell(cell, suffix)}
               </td>
             ))}
           </SelectableRow>

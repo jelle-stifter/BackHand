@@ -117,3 +117,29 @@ describe('clockRestorePatch (the clock only stops by hand)', () => {
     expect(clockRestorePatch(intent, { clockMs: 0, clockStartedAt: undefined, finishedAt: 9 })).toBeNull()
   })
 })
+
+import { MAX_TIMEOUTS_PER_HALF, timeoutsInPeriod, withPeriodEnd } from './clock'
+
+describe('timeouts per half', () => {
+  const list = [
+    { teamId: 'A', period: 1 },
+    { teamId: 'A', period: 1 },
+    { teamId: 'A', period: 2 },
+    { teamId: 'B', period: 1 },
+  ]
+  it('counts per team and per half; the maximum is 2', () => {
+    expect(MAX_TIMEOUTS_PER_HALF).toBe(2)
+    expect(timeoutsInPeriod(list, 'A', 1)).toBe(2)
+    expect(timeoutsInPeriod(list, 'A', 2)).toBe(1)
+    expect(timeoutsInPeriod(list, 'B', 1)).toBe(1)
+    expect(timeoutsInPeriod(undefined, 'A', 1)).toBe(0)
+  })
+})
+
+describe('withPeriodEnd', () => {
+  it('stores the real end of a half once', () => {
+    expect(withPeriodEnd(undefined, 1, 500)).toEqual([500])
+    expect(withPeriodEnd([500], 1, 900)).toEqual([500])
+    expect(withPeriodEnd([500], 2, 900)).toEqual([500, 900])
+  })
+})

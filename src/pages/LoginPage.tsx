@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+// Gebruikersnaam + wachtwoord: Supabase wil een e-mailadres, dus we maken er een
+// vast (nep)adres van. Er wordt nooit een mail naar verstuurd.
+const USERNAME_DOMAIN = 'backhand.netlify.app'
+const toEmail = (name: string) => `${name.trim().toLowerCase()}@${USERNAME_DOMAIN}`
+const validUsername = (name: string) => /^[a-z0-9._-]{3,30}$/i.test(name.trim())
+
 export default function LoginPage() {
-  const [email, setEmail] = useState('')
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [status, setStatus] = useState<'idle' | 'sending' | 'confirm' | 'error'>('idle')
   const [error, setError] = useState('')
 
   async function google() {
@@ -21,16 +29,44 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!supabase) return
+    if (!validUsername(username)) {
+      setError('Gebruikersnaam: 3 tot 30 tekens, alleen letters, cijfers, punt, streepje of underscore.')
+      setStatus('error')
+      return
+    }
     setStatus('sending')
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: window.location.origin },
+    setError('')
+    const creds = { email: toEmail(username), password }
+    if (mode === 'login') {
+      const { error } = await supabase.auth.signInWithPassword(creds)
+      if (error) {
+        setError(
+          error.message === 'Invalid login credentials'
+            ? 'Gebruikersnaam of wachtwoord klopt niet.'
+            : error.message,
+        )
+        setStatus('error')
+      } else {
+        setStatus('idle')
+      }
+      return
+    }
+    const { data, error } = await supabase.auth.signUp({
+      ...creds,
+      options: { data: { display_name: username.trim() } },
     })
     if (error) {
-      setError(error.message)
+      setError(
+        /already registered/i.test(error.message)
+          ? 'Deze gebruikersnaam is al in gebruik.'
+          : error.message,
+      )
       setStatus('error')
+    } else if (!data.session) {
+      // E-mailbevestiging staat aan in Supabase: eerst de mail bevestigen.
+      setStatus('confirm')
     } else {
-      setStatus('sent')
+      setStatus('idle')
     }
   }
 
@@ -50,42 +86,70 @@ export default function LoginPage() {
         </svg>
         Doorgaan met Google
       </button>
-      <p className="mb-3 text-center text-xs text-slate-500">of met e-mail</p>
-      <p className="mb-3 text-sm text-slate-600">
-        Vul je e-mailadres in. Je krijgt een link om in te loggen, een wachtwoord is niet nodig.
+      <p className="mb-3 text-center text-xs text-slate-500">
+        of met gebruikersnaam en wachtwoord
       </p>
-      {status === 'sent' ? (
+      {status === 'confirm' ? (
         <p role="status" className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900">
-          Link verstuurd naar <strong>{email}</strong>. Open die mail op dit apparaat en klik op de
-          link.
+          Account gemaakt, maar Supabase vraagt nog e-mailbevestiging. Zet "Confirm email" uit in het
+          Supabase-dashboard en probeer opnieuw.
         </p>
       ) : (
         <form onSubmit={submit} className="space-y-3">
           <label className="block text-sm font-medium" htmlFor="login-email">
-            E-mailadres
+            Gebruikersnaam
           </label>
           <input
             id="login-email"
-            type="email"
+            type="text"
             required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
             className="min-h-11 w-full rounded-lg border border-slate-300 px-3"
           />
+          <label className="block text-sm font-medium" htmlFor="login-password">
+            Wachtwoord
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            required
+            minLength={6}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="min-h-11 w-full rounded-lg border border-slate-300 px-3"
+          />
+          {mode === 'signup' && (
+            <p className="text-xs text-slate-500">Minimaal 6 tekens.</p>
+          )}
           <button
             type="submit"
             disabled={status === 'sending'}
             className="min-h-11 w-full cursor-pointer rounded-lg font-semibold text-white transition hover:brightness-110 active:scale-[0.98] active:brightness-90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:brightness-100"
             style={{ background: 'var(--brand)' }}
           >
-            {status === 'sending' ? 'Versturen…' : 'Stuur inloglink'}
+            {status === 'sending' ? 'Bezig…' : mode === 'login' ? 'Inloggen' : 'Account maken'}
           </button>
           {status === 'error' && (
             <p role="alert" className="text-sm text-red-700">
               {error}
             </p>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === 'login' ? 'signup' : 'login')
+              setStatus('idle')
+              setError('')
+            }}
+            className="w-full cursor-pointer text-sm font-medium text-slate-600 underline"
+          >
+            {mode === 'login' ? 'Nog geen account? Account maken' : 'Al een account? Inloggen'}
+          </button>
         </form>
       )}
       <p className="mt-6 text-xs text-slate-500">

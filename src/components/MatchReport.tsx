@@ -2,7 +2,7 @@ import CompareBars from './CompareBars'
 import ScoreFlow from './ScoreFlow'
 import TeamHeat from './TeamHeat'
 import { FieldPlayersTable, KeepersTable } from './PlayerStatTables'
-import { biggestLead, compareRows, scoreTimeline, topScorers } from '../lib/analysis'
+import { biggestLead, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
 import { hasPosition } from '../lib/court'
 import { isShot } from '../lib/shots'
 import { opponentTeamId, ownTeamId } from '../lib/ownTeam'
@@ -40,7 +40,8 @@ export default function MatchReport({
   const colorOf = (id: string) => (id === match.homeTeamId ? colors.home : colors.away)
   const result = score(actions, match.homeTeamId, match.awayTeamId)
   const periods = scoreByPeriod(actions, match.homeTeamId, match.awayTeamId, match.format)
-  const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId)
+  const axis = timelineAxis(match)
+  const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId, axis.startMs)
   const lead = biggestLead(timeline)
   const totals = playerTotals(actions)
 
@@ -141,7 +142,9 @@ export default function MatchReport({
               points={timeline}
               homeName={teamName(match.homeTeamId)}
               awayName={teamName(match.awayTeamId)}
-              boundaries={match.format === 2 ? [30 * 60_000] : [20 * 60_000, 40 * 60_000]}
+              boundaries={axis.boundaries}
+              clockStart={axis.startMs}
+              endMs={axis.endMs}
               homeColor={colors.home}
               awayColor={colors.away}
             />

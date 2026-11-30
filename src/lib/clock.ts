@@ -3,6 +3,24 @@ import type { Action } from '../types'
 /** Always 2 halves of 30 minutes. */
 export const HALF_MS = 30 * 60_000
 export const PENALTY_MS = 2 * 60_000
+/** Each team may call at most 2 timeouts per half. */
+export const MAX_TIMEOUTS_PER_HALF = 2
+
+/** Remember when a half ended (real time); an already known end time is kept. */
+export function withPeriodEnd(ends: number[] | undefined, period: number, now: number): number[] {
+  const out = [...(ends ?? [])]
+  if (out[period - 1] === undefined) out[period - 1] = now
+  return out
+}
+
+/** How many timeouts a team already used in a half. */
+export function timeoutsInPeriod(
+  timeouts: { teamId: string; period: number }[] | undefined,
+  teamId: string,
+  period: number,
+): number {
+  return (timeouts ?? []).filter((t) => t.teamId === teamId && t.period === period).length
+}
 
 // Open customer questions: the defaults are chosen here, one constant each.
 /** TODO klantvraag 1: wissels tijdens de wedstrijd bijhouden? Standaard: nee. */

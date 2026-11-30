@@ -3,6 +3,7 @@ import {
   biggestLead,
   compareRows,
   scoreTimeline,
+  timelineAxis,
   topScorers,
 } from './analysis'
 import type { Action, ActionType } from '../types'
@@ -78,6 +79,44 @@ describe('topScorers', () => {
   })
 })
 
+describe('compareRows cards and labels', () => {
+  it('splits the cards and 2 minutes, and names the rows Stops and Technische fout', () => {
+    const actions = [
+      act('A', 'a1', 'yellow_card', 1),
+      act('B', 'b1', 'suspension', 2),
+      act('B', 'b1', 'suspension', 3),
+      act('A', 'a1', 'technical_foul', 4),
+      act('B', 'b1', 'save', 5),
+    ]
+    const rows = compareRows(actions, 'A', 'B')
+    const get = (k: string) => rows.find((r) => r.key === k)!
+    expect(get('yellow_card')).toMatchObject({ label: 'Gele kaart', home: 1, away: 0 })
+    expect(get('suspension')).toMatchObject({ label: '2 min', home: 0, away: 2 })
+    expect(rows.find((r) => r.key === 'red_card')).toBeUndefined()
+    expect(get('turnover').label).toBe('Technische fout')
+    expect(get('save').label).toBe('Stops')
+  })
+})
+
+describe('real time timeline', () => {
+  it('uses the time since the start whistle when it is known', () => {
+    const goal = (team: string, createdAt: number) => ({ ...act(team, 'x', 'goal', 0), createdAt })
+    const start = 1_000_000
+    const tl = scoreTimeline([goal('A', start + 5 * 60_000), goal('B', start + 40 * 60_000)], 'A', 'B', start)
+    expect(tl.map((p) => p.t)).toEqual([0, 5 * 60_000, 40 * 60_000])
+  })
+  it('timelineAxis: half-time and end in real time, or the match clock for older matches', () => {
+    expect(timelineAxis({ format: 2 })).toEqual({ boundaries: [30 * 60_000] })
+    const axis = timelineAxis({
+      format: 2,
+      startedAt: 1_000_000,
+      periodEnds: [1_000_000 + 33 * 60_000, 1_000_000 + 70 * 60_000],
+      finishedAt: 1_000_000 + 71 * 60_000,
+    })
+    expect(axis).toEqual({ startMs: 1_000_000, boundaries: [33 * 60_000], endMs: 71 * 60_000 })
+  })
+})
+
 describe('compareRows', () => {
   it('drops rows where both teams have zero and formats shot%', () => {
     const actions = [
@@ -90,7 +129,8 @@ describe('compareRows', () => {
     const keys = rows.map((r) => r.key)
     expect(keys).toContain('goals')
     expect(keys).toContain('foul')
-    expect(keys).not.toContain('cards')
+    expect(keys).not.toContain('yellow_card')
+    expect(rows.find((r) => r.key === 'save')).toBeUndefined() // zero for both
     const pct = rows.find((r) => r.key === 'shotpct')!
     expect(pct.homeText).toBe('50%')
     expect(pct.awayText).toBe('100%')

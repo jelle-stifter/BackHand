@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyDeferred,
   buildActions,
+  isDeferredKey,
   lastAnsweredKey,
   nextStep,
   stepsFor,
@@ -115,11 +117,22 @@ describe('penalty against our team', () => {
   const spec: FlowSpec = { kind: 'penalty', side: 'opp' }
   const base = { fouled: 'o3', fouler: 'p4', taker: 'o7' }
 
-  it('asks the opponent side first and the keeper only after a stop', () => {
+  it('asks the opponent side first and our keeper in goal for every outcome', () => {
     expect(stepsFor(spec, {})[0]).toMatchObject({ key: 'fouled', kind: 'oppPlayer' })
     expect(stepsFor(spec, {})[1]).toMatchObject({ key: 'fouler', kind: 'ownPlayer' })
-    expect(stepsFor(spec, { outcome: 'goal' }).some((s) => s.key === 'keeper')).toBe(false)
-    expect(stepsFor(spec, { outcome: 'stop' }).some((s) => s.key === 'keeper')).toBe(true)
+    for (const outcome of ['goal', 'off', 'stop'])
+      expect(stepsFor(spec, { outcome }).filter((s) => s.key === 'keeper')).toHaveLength(1)
+    expect(stepsFor(spec, {}).findIndex((s) => s.key === 'keeper')).toBeLessThan(
+      stepsFor(spec, {}).findIndex((s) => s.key === 'outcome'),
+    )
+    // our own 7 meter has no keeper step
+    expect(stepsFor({ kind: 'penalty', side: 'own' }, {}).some((s) => s.key === 'keeper')).toBe(false)
+  })
+  it('stores the chosen keeper for every outcome', () => {
+    for (const [outcome, type] of [['goal', 'penalty_goal'], ['off', 'penalty_miss'], ['stop', 'penalty_saved']] as const) {
+      const [a] = buildActions(spec, { ...base, outcome, keeper: 'gk2', after: 'ball' }, ctx)
+      expect(a).toMatchObject({ type, goalkeeperId: 'gk2' })
+    }
   })
   it('goal: the opponent scores; the keeper on court is credited', () => {
     const [a] = buildActions(spec, { ...base, outcome: 'goal' }, ctx)
@@ -130,6 +143,61 @@ describe('penalty against our team', () => {
     const out = buildActions(spec, answers, ctx)
     expect(out[0]).toMatchObject({ type: 'penalty_saved', goalkeeperId: 'gk2' })
     expect(out[1]).toMatchObject({ teamId: 'EHV', playerId: 'o9', type: 'off_target', rebound: true, goalkeeperId: 'gk2' })
+  })
+})
+
+describe('block', () => {
+  it('own block: who blocked, who shot, position', () => {
+    const spec: FlowSpec = { kind: 'block', side: 'own' }
+    expect(walk(spec, { player: 'p5', shooter: 'o7', position: 'RO' })).toEqual(['player', 'shooter', 'position'])
+    expect(stepsFor(spec, {})[0].kind).toBe('ownPlayer')
+    expect(stepsFor(spec, {})[1].kind).toBe('oppPlayer')
+    expect(buildActions(spec, { player: 'p5', shooter: 'o7', position: 'RO' }, ctx)[0]).toMatchObject({
+      teamId: 'HVM',
+      playerId: 'p5',
+      type: 'block',
+      shooterId: 'o7',
+      position: 'RO',
+    })
+  })
+  it('opponent block: the opponent blocks, one of our players shot', () => {
+    const spec: FlowSpec = { kind: 'block', side: 'opp' }
+    expect(stepsFor(spec, {})[0].kind).toBe('oppPlayer')
+    expect(stepsFor(spec, {})[1].kind).toBe('ownPlayer')
+    expect(buildActions(spec, { player: 'o3', shooter: 'p9', position: 'M' }, ctx)[0]).toMatchObject({
+      teamId: 'EHV',
+      playerId: 'o3',
+      shooterId: 'p9',
+    })
+  })
+})
+
+describe('position on Miss and Niet op doel', () => {
+  it('asks a position for both teams, and not for other single actions', () => {
+    for (const side of ['own', 'opp'] as const)
+      for (const type of ['shot', 'off_target'] as const)
+        expect(stepsFor({ kind: 'single', side, type }, {}).map((s) => s.key)).toEqual(['player', 'position'])
+    expect(stepsFor({ kind: 'single', side: 'own', type: 'bad_pass' }, {}).map((s) => s.key)).toEqual(['player'])
+    expect(
+      buildActions({ kind: 'single', side: 'own', type: 'shot' }, { player: 'p5', position: 'C' }, ctx)[0],
+    ).toMatchObject({ type: 'shot', position: 'C' })
+  })
+})
+
+describe('later invullen (chosen in the preparation)', () => {
+  it('answers the deferred steps by itself and marks them as todo', () => {
+    const spec: FlowSpec = { kind: 'goal', side: 'own' }
+    const a = applyDeferred(spec, { player: 'p7' }, ['positie', 'assist'])
+    expect(a).toEqual({ player: 'p7', position: TODO_ANSWER, assist: TODO_ANSWER })
+    expect(nextStep(spec, a)).toBeNull()
+    expect(buildActions(spec, a, ctx)[0]).toMatchObject({ playerId: 'p7', todo: ['positie', 'assist'] })
+  })
+  it('does nothing without a choice, and the keeper and shooter can be deferred in a stop', () => {
+    const spec: FlowSpec = { kind: 'save' }
+    expect(applyDeferred(spec, {}, undefined)).toEqual({})
+    expect(applyDeferred(spec, {}, ['keeper', 'schutter'])).toEqual({ keeper: TODO_ANSWER, shooter: TODO_ANSWER })
+    expect(isDeferredKey(spec, 'shooter', ['schutter'])).toBe(true)
+    expect(isDeferredKey({ kind: 'penalty', side: 'own' }, 'shooter', ['schutter'])).toBe(false)
   })
 })
 
@@ -220,8 +288,15 @@ describe('skip: fill in after the match', () => {
 
 describe('stop (opponent shoots, our keeper stops)', () => {
   const spec: FlowSpec = { kind: 'save' }
-  it('asks the keeper and then which opponent shot', () => {
-    expect(walk(spec, { keeper: 'gk1', shooter: 'o7' })).toEqual(['keeper', 'shooter'])
+  it('asks the keeper, which opponent shot and from which position', () => {
+    expect(walk(spec, { keeper: 'gk1', shooter: 'o7', position: 'LH' })).toEqual(['keeper', 'shooter', 'position'])
+    expect(buildActions(spec, { keeper: 'gk1', shooter: 'o7', position: 'LH' }, ctx)[0]).toMatchObject({
+      type: 'save',
+      position: 'LH',
+    })
+    expect(
+      buildActions(spec, { keeper: 'gk1', shooter: 'o7', position: TODO_ANSWER }, ctx)[0].todo,
+    ).toEqual(['positie'])
     expect(nextStep(spec, { keeper: 'gk1' })!.kind).toBe('oppPlayer')
   })
   it('stores the shooter; skipping marks it as todo', () => {

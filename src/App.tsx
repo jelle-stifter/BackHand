@@ -17,6 +17,7 @@ import { startSyncEngine } from './lib/syncEngine'
 import { useSyncStatus } from './hooks/useSyncStatus'
 import { useDisplayName } from './hooks/useDisplayName'
 import { useInstallPrompt } from './hooks/useInstallPrompt'
+import { currentTheme, setTheme, type Theme } from './lib/theme'
 
 const ROUTES = [
   { path: '#/home', label: 'Overzicht' },
@@ -42,6 +43,12 @@ export default function App() {
   const { name: myName } = useDisplayName()
   const installApp = useInstallPrompt()
   const userId = session?.user.id
+  const [theme, setThemeState] = useState<Theme>(currentTheme)
+  const toggleTheme = () => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    setThemeState(next)
+  }
 
   // Automatic sync while logged in (also queues changes made without internet).
   useEffect(() => {
@@ -85,8 +92,17 @@ export default function App() {
               )
             })}
           </nav>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Schakel naar licht thema' : 'Schakel naar donker thema'}
+            title={theme === 'dark' ? 'Licht thema' : 'Donker thema'}
+            className="ml-auto flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md text-lg text-slate-300 transition hover:bg-white/10 hover:text-white active:bg-white/20"
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
           {onlineEnabled && (
-            <div className="ml-auto flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-2 text-sm">
               {session ? (
                 <>
                   <span
@@ -166,7 +182,7 @@ export default function App() {
         {hash.startsWith('#/login') ? (
           session ? (
             <p className="py-10 text-center">
-              Ingelogd als <strong>{session.user.email}</strong>.{' '}
+              Ingelogd als <strong>{myName}</strong>.{' '}
               <a href="#/home">Naar overzicht</a>
             </p>
           ) : (

@@ -4,6 +4,9 @@ const W = 720
 const H = 240
 const PAD = { l: 32, r: 12, t: 14, b: 26 }
 
+const timeOfDay = (epoch: number) =>
+  new Date(epoch).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+
 /** Step chart of both teams' running score over the match clock. */
 export default function ScoreFlow({
   points,
@@ -11,6 +14,8 @@ export default function ScoreFlow({
   awayName,
   /** Clock times (ms) of period boundaries, drawn as dashed lines. */
   boundaries = [],
+  clockStart,
+  endMs,
   homeColor = 'var(--brand)',
   awayColor = 'var(--away)',
 }: {
@@ -18,6 +23,10 @@ export default function ScoreFlow({
   homeName: string
   awayName: string
   boundaries?: number[]
+  /** Set when the axis is real time: epoch ms of the start whistle (ticks show the time of day). */
+  clockStart?: number
+  /** Last moment on the axis (end of the match). */
+  endMs?: number
   /** Team colours (hex). */
   homeColor?: string
   awayColor?: string
@@ -26,6 +35,7 @@ export default function ScoreFlow({
   const maxT = Math.max(
     ...points.map((p) => p.t),
     ...boundaries,
+    endMs ?? 0,
     60_000,
   )
   const maxS = Math.max(last.home, last.away, 5)
@@ -85,7 +95,7 @@ export default function ScoreFlow({
             fontSize="11"
             fill="var(--muted)"
           >
-            {m}'
+            {clockStart === undefined ? `${m}'` : timeOfDay(clockStart + m * 60_000)}
           </text>
         ))}
         {boundaries.map((b) => (

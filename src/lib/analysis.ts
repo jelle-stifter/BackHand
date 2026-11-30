@@ -7,7 +7,7 @@ import {
   type Totals,
   emptyTotals,
 } from './stats'
-import type { Action } from '../types'
+import type { Action, Match } from '../types'
 
 export interface CompareRow {
   key: string
@@ -27,7 +27,7 @@ export function compareRows(
   homeId: string,
   awayId: string,
 ): CompareRow[] {
-  const t = teamTotals(actions)
+  const t = teamTotals(actions, [homeId, awayId])
   const h: Totals = t.get(homeId) ?? emptyTotals()
   const a: Totals = t.get(awayId) ?? emptyTotals()
   const sp = (x: Totals) => shotPercentage(x)
@@ -49,39 +49,42 @@ export function compareRows(
       awayText: formatPercentage(sp(a)),
     },
     row('assist', 'Assists', (x) => x.assist),
-    row('save', 'Saves', (x) => x.save),
+    row('save', 'Stops', (x) => x.save),
     row('interception', 'Onderscheppingen', (x) => x.interception),
     row('penalty', '7m gekregen', (x) => x.penalty_won),
     row(
       'turnover',
-      'Balverlies',
+      'Technische fout',
       (x) => x.turnover + x.bad_pass + x.technical_foul,
       true,
     ),
     row('foul', 'Fouten', (x) => x.foul, true),
-    row(
-      'cards',
-      'Kaarten / 2 min',
-      (x) => x.yellow_card + x.suspension + x.red_card + x.blue_card,
-      true,
-    ),
+    row('yellow_card', 'Gele kaart', (x) => x.yellow_card, true),
+    row('suspension', '2 min', (x) => x.suspension, true),
+    row('red_card', 'Rode kaart', (x) => x.red_card, true),
+    row('blue_card', 'Blauwe kaart', (x) => x.blue_card, true),
   ]
   // Hide rows where both sides are zero: nothing to compare.
   return rows.filter((r) => r.home !== 0 || r.away !== 0)
 }
 
 export interface TimelinePoint {
-  /** Match clock in ms. */
+  /** Match clock in ms, or real time since the start whistle when that is known. */
   t: number
   home: number
   away: number
 }
 
-/** Running score after every scoring action, starting at 0-0. */
+/**
+ * Running score after every scoring action, starting at 0-0.
+ * With `realStartMs` (the start whistle) the time axis is real time, including
+ * breaks and timeouts; without it the match clock is used (older matches).
+ */
 export function scoreTimeline(
   actions: Action[],
   homeId: string,
   awayId: string,
+  realStartMs?: number,
 ): TimelinePoint[] {
   const scoring = actions
     .filter((a) => SCORING_TYPES.includes(a.type))
@@ -89,13 +92,42 @@ export function scoreTimeline(
   const out: TimelinePoint[] = [{ t: 0, home: 0, away: 0 }]
   let home = 0
   let away = 0
+  let last = 0
   for (const a of scoring) {
     if (a.teamId === homeId) home++
     else if (a.teamId === awayId) away++
     else continue
-    out.push({ t: a.matchClockMs, home, away })
+    // Real time never runs backwards, also when an action was entered late.
+    last = realStartMs === undefined ? a.matchClockMs : Math.max(last, a.createdAt - realStartMs)
+    out.push({ t: last, home, away })
   }
   return out
+}
+
+export interface TimelineAxis {
+  /** Start whistle (epoch ms) when the axis is real time; absent = match clock. */
+  startMs?: number
+  /** Half-time lines (ms on the axis). */
+  boundaries: number[]
+  /** Last moment of the match on the axis (end of the match), when known. */
+  endMs?: number
+}
+
+/** The time axis of the score flow: real time if the start whistle was recorded, else the match clock. */
+export function timelineAxis(
+  match: Pick<Match, 'format' | 'startedAt' | 'periodEnds' | 'finishedAt'>,
+): TimelineAxis {
+  const start = match.startedAt
+  if (start === undefined) {
+    return { boundaries: match.format === 2 ? [30 * 60_000] : [20 * 60_000, 40 * 60_000] }
+  }
+  const ends = match.periodEnds ?? []
+  const boundaries = ends
+    .slice(0, match.format - 1)
+    .filter((e): e is number => e !== undefined && e !== null)
+    .map((e) => Math.max(0, e - start))
+  const finish = match.finishedAt ?? ends[match.format - 1]
+  return { startMs: start, boundaries, endMs: finish === undefined ? undefined : Math.max(0, finish - start) }
 }
 
 export interface BiggestLead {

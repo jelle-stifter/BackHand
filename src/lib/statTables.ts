@@ -1,4 +1,4 @@
-import type { GoalkeeperStats, Totals } from './stats'
+import { totalShots as countShots, type GoalkeeperStats, type Totals } from './stats'
 
 /**
  * A cell is a number, or null = leave the cell empty. We never show "0":
@@ -33,14 +33,14 @@ export interface FieldPlayerCells {
  *
  * Formulas (assumptions of the coach, see the report):
  *  - Totaal doelpunten = doelpunten + 7m-doelpunten
- *  - Totaal schoten op doel = doelpunten + missers + 7m-doelpunt + 7m-stop + 7m niet op doel
- *    ("Niet op doel" of een veldschot telt dus niet mee)
- *  - Schotpercentage = totaal doelpunten / totaal schoten op doel x 100, op hele procenten
+ *  - Totaal schoten = doelpunten + missers + 7m-doelpunt + 7m-stop + 7m niet op doel
+ *    + niet op doel + schoten die onze keeper stopte of een block (zie totalShots in stats.ts)
+ *  - Schotpercentage = totaal doelpunten / totaal schoten x 100, op hele procenten
  *  - Fouten = onderschepping + passfout + technische fout
  */
 export function fieldPlayerCells(t: Totals): FieldPlayerCells {
   const totalGoals = t.goal + t.penalty_goal
-  const totalShots = t.goal + t.shot + t.penalty_goal + t.penalty_saved + t.penalty_miss
+  const totalShots = countShots(t)
   return {
     totalGoals: n(totalGoals),
     goals: n(t.goal),

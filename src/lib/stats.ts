@@ -6,10 +6,14 @@ import {
   type ActionType,
 } from '../types'
 
-export type Totals = Record<ActionType, number>
+/**
+ * Action counts plus `stopped`: shots of this team/player that the other side
+ * stopped (our keeper's stops and blocks, credited to the shooting side).
+ */
+export type Totals = Record<ActionType, number> & { stopped: number }
 
 export function emptyTotals(): Totals {
-  return Object.fromEntries(ACTION_TYPES.map((t) => [t, 0])) as Totals
+  return { ...Object.fromEntries(ACTION_TYPES.map((t) => [t, 0])), stopped: 0 } as Totals
 }
 
 export function filterActions(
@@ -25,24 +29,46 @@ export function filterActions(
   )
 }
 
-function totalsBy(actions: Action[], key: 'playerId' | 'teamId') {
+function totalsBy(actions: Action[], key: 'playerId' | 'teamId', matchTeamIds?: string[]) {
   const map = new Map<string, Totals>()
-  const bump = (id: string, type: ActionType) => {
+  const bump = (id: string, type: ActionType | 'stopped') => {
     const t = map.get(id) ?? emptyTotals()
     t[type]++
     map.set(id, t)
   }
+  // Team that was shooting when a stop or block was logged: the other team of
+  // the match (given, or taken from the teams that have actions in that match).
+  const teamsInMatch = new Map<string, Set<string>>()
+  if (key === 'teamId' && !matchTeamIds)
+    for (const a of actions) {
+      const set = teamsInMatch.get(a.matchId) ?? new Set<string>()
+      set.add(a.teamId)
+      teamsInMatch.set(a.matchId, set)
+    }
+  const shooterTeam = (a: Action) =>
+    (matchTeamIds ?? [...(teamsInMatch.get(a.matchId) ?? [])]).find((id) => id !== a.teamId)
   for (const a of actions) {
     // Staff members (cards, suspensions) have no player row: team totals only.
     if (key === 'teamId' || a.playerId) bump(a[key], a.type)
     // An assist that was filled in on a goal counts as an assist action.
     if (a.type === 'goal' && a.assistId) bump(key === 'playerId' ? a.assistId : a.teamId, 'assist')
+    // A stop (keeper) or block is a shot of the other side that did not score.
+    if (a.type === 'save' || a.type === 'block') {
+      if (key === 'playerId') {
+        if (a.shooterId) bump(a.shooterId, 'stopped')
+      } else {
+        const shooter = shooterTeam(a)
+        if (shooter) bump(shooter, 'stopped')
+      }
+    }
   }
   return map
 }
 
 export const playerTotals = (actions: Action[]) => totalsBy(actions, 'playerId')
-export const teamTotals = (actions: Action[]) => totalsBy(actions, 'teamId')
+/** `matchTeamIds`: the two teams of the match, when known (else taken from the actions). */
+export const teamTotals = (actions: Action[], matchTeamIds?: string[]) =>
+  totalsBy(actions, 'teamId', matchTeamIds)
 
 /**
  * Columns to show: the core six plus any other action type that occurs,
@@ -57,7 +83,10 @@ export function visibleTypes(totals: Iterable<Totals>): ActionType[] {
 
 export function sumTotals(list: Totals[]): Totals {
   const out = emptyTotals()
-  for (const x of list) for (const t of ACTION_TYPES) out[t] += x[t]
+  for (const x of list) {
+    for (const t of ACTION_TYPES) out[t] += x[t]
+    out.stopped += x.stopped
+  }
   return out
 }
 
@@ -67,14 +96,20 @@ export function totalGoals(t: Totals): number {
 }
 
 /**
- * Shot percentage as on the Lions 2 sheet:
- * (goals + 7m goals) / (goals + misses + 7m goals + 7m stopped + 7m off target).
- * null when there were no attempts (the sheet shows "GEEN %").
+ * Every shot counts once: goals, 7m (goal, stopped, off target), Miss (stopped
+ * by the other keeper), Niet op doel, and the shots the other side stopped or
+ * blocked (`stopped`, from our keeper's stops and blocks).
  */
+export function totalShots(t: Totals): number {
+  return (
+    t.goal + t.penalty_goal + t.shot + t.penalty_saved + t.penalty_miss + t.off_target + t.stopped
+  )
+}
+
+/** Goals / total shots, 0..1. null when there were no shots (shown as "-"). */
 export function shotPercentage(t: Totals): number | null {
-  const attempts =
-    t.goal + t.shot + t.penalty_goal + t.penalty_saved + t.penalty_miss
-  return attempts === 0 ? null : (t.goal + t.penalty_goal) / attempts
+  const shots = totalShots(t)
+  return shots === 0 ? null : totalGoals(t) / shots
 }
 
 export function score(

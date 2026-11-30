@@ -111,3 +111,207 @@ WAT NU NOG AAN TE PASSEN / OPEN PUNTEN
   weigert nu onbekende posities (was vrije tekst).
 - Nog niet op een echt tablet of met twee apparaten getest.
 - Nog niet gepusht of gedeployed.
+
+
+-----------------------------------------------------------------------
+UPDATE 30 NOVEMBER 2026
+-----------------------------------------------------------------------
+Vaste menubalk (touchscreen)
+- Het menu bovenaan blijft nu altijd staan (sticky) en de pagina veert niet
+  meer mee onder je vinger. In een wedstrijd scrolt alleen het live-paneel,
+  niet de pagina erachter (src/index.css, src/pages/LivePage.tsx).
+
+Inloggen met gebruikersnaam en wachtwoord (naast Google)
+- De inloglink per e-mail is vervangen door gebruikersnaam + wachtwoord
+  (min. 6 tekens), met een wissel tussen Inloggen en Account maken.
+- Supabase wil een e-mailadres, daarom wordt de gebruikersnaam intern
+  <naam>@backhand.netlify.app. Er wordt nooit een mail verstuurd. De
+  gebruikersnaam is ook de weergavenaam (src/pages/LoginPage.tsx, App.tsx).
+- Nodig in Supabase: Email provider aan, "Confirm email" UIT, signups aan.
+  Redirect URLs voor Google: http://localhost:4173 en http://localhost:4173/**.
+- Geen "wachtwoord vergeten": resetten gaat via het Supabase-dashboard
+  (Authentication > Users).
+- Een gratis Supabase-project pauzeert na 7 dagen zonder gebruik; herstellen
+  via het dashboard (Restore). Na ca. 90 dagen gepauzeerd kan het verdwijnen.
+
+Posities O (Opbouw) en H (Hoek) voor spelers
+- Spelers mogen nu ook positie O of H hebben (typen, importeren en in de
+  dropdown van de wedstrijdvoorbereiding). Nieuw: PLAYER_POSITIONS in
+  src/lib/positions.ts en type PlayerPositionCode in src/types.ts.
+- Voor schoten en doelpunten blijven de bestaande posities gelden (LH, RH, LO,
+  RO, M, C, K, CC, Br, P); O en H zijn daar bewust niet bij gezet.
+- Test toegevoegd in roster.test.ts. Alle 298 tests slagen.
+- Importbestand voor HVM: HVM-spelers-import.txt (15 spelers, K = keeper).
+
+Kant-en-klare versie voor testers (microSD / usbstick)
+- Map Backhand-App: Start Backhand.bat, server.mjs, node\node.exe (draagbaar),
+  app\ (de gebouwde dist) en LEESMIJ.txt. Draait op http://localhost:4173,
+  alleen Windows, geen installatie nodig.
+- Gegevens staan in de browser van de computer, niet op de kaart of stick.
+- Na een update is de nieuwe versie pas zichtbaar na twee keer verversen
+  (Ctrl+Shift+R), omdat de service worker eerst de oude versie toont.
+  Bewust geen automatisch herladen, om een wedstrijd niet te verstoren.
+- De nieuwste versie (met O en H) staat nog NIET op de microSD en usbstick.
+
+-----------------------------------------------------------------------
+VOOR EEN NIEUWE CHAT: LEES EERST DIT (gezet op 30 november 2026)
+-----------------------------------------------------------------------
+Bestanden die gelezen moeten worden voordat er gewerkt wordt:
+1. WERKLOG.txt - dit bestand, helemaal: stand van zaken en open punten.
+2. PROJECT-SAMENVATTING.txt - wat de app is, stack, structuur, online deel.
+3. README.md - commando's (dev, build, preview, test) en installatie.
+Alleen indien nodig: Scope.txt (oorspronkelijke opdracht), DEMO.txt,
+REVIEW.txt, HVM-spelers.txt / HVM-spelers-import.txt, map supabase.
+(Ook CLAUDE.md in de projectmap zegt dit; die wordt automatisch geladen.)
+
+VASTE REGEL: alles wat er wordt aangepast gaat ALTIJD in dit werklog, in
+dezelfde beurt, ook kleine dingen. Per wijziging: wat, waarom, welke
+bestanden, en wat er nog open staat. Zet een nieuw blok met datum onderaan.
+Verandert de basis van het project, werk dan ook PROJECT-SAMENVATTING.txt bij.
+
+
+-----------------------------------------------------------------------
+UPDATE 30 NOVEMBER 2026 (2) - schotpercentage, 7 meter keeper, SMU
+-----------------------------------------------------------------------
+Oorzaak fout schotpercentage
+- Het percentage telde alleen doelpunten, Miss en 7m-schoten. Een stop van
+  onze keeper (type save) en een block stonden bij onze eigen speler/team en
+  nooit bij de tegenstander die schoot: de tegenstander kreeg dus bijna altijd
+  100% (doelpunten / doelpunten). Niet op doel telde ook niet mee. Het
+  zijpaneel (topScorerRows) had een eigen, afwijkende teller.
+
+Wat is aangepast
+1. 7 meter tegenstander: in de flow komt vóór de uitkomst de stap "Welke keeper
+   stond in de goal?" (bij elke uitkomst). Keeper wordt opgeslagen in
+   goalkeeperId (bestond al; telt dus mee in de keeperstatistieken) en staat nu
+   ook in de geschiedenis op het live-scherm. (flows.ts, LiveHistory.tsx)
+2. Positie "7 meter" (P) vervangen door SMU (Snelle midden uit) in de keuze bij
+   een doelpunt. P blijft bestaan voor oude acties en voor de 7m-actie zelf;
+   spelerposities (PLAYER_POSITIONS) zijn niet veranderd. SMU heeft een
+   plekje op het veld (0.8, 0.5) voor de heatmap: gekozen door mij, aan te
+   passen in POSITION_POINT. (types.ts, positions.ts)
+3. Positietabel in 2 vaste rijen van 6 kolommen: LH LO M C RO RH / K CC Br SMU
+   (codes CC en Br bleven, op verzoek). Ook in het aanpas-scherm
+   (ActionEditor, oude P blijft daar kiesbaar bij een oude actie).
+   (FlowSheet.tsx, ActionEditor.tsx)
+4+5. Totaal schoten = doelpunten + 7m-doelpunt + Miss + 7m-stop + 7m niet op
+   doel + Niet op doel + gestopte schoten. Een stop van onze keeper (met
+   schutter) telt voor die tegenstander en voor het tegenstanderteam; een
+   block van ons telt voor het tegenstanderteam. Een stop van hún keeper is
+   "Miss" (er is geen aparte knop). Percentage = doelpunten / schoten, bij 0
+   schoten "-". Nieuw veld stopped in Totals, nieuwe functie totalShots in
+   stats.ts. Overal toegepast (live paneel, statistieken, vergelijking, rapport,
+   CSV, spelerspagina). Altijd afgeleid van de acties, dus direct goed na
+   ongedaan maken, bewerken en verwijderen. Kop "Totaal schoten op doel" bij
+   veldspelers is nu "Totaal schoten".
+   (stats.ts, statTables.ts, live.ts, LivePanels.tsx, PlayerStatTables.tsx,
+   StatsPage.tsx, analysis.ts, SheetPage.tsx)
+
+Tests: nieuwe en aangepaste tests in live.test.ts, flows.test.ts,
+statTables.test.ts. 304 tests slagen, build slaagt.
+
+Open
+- Niet in de browser/op tablet bekeken (alleen tests en build): of de 2 rijen
+  van de positietabel op het echte toestel goed passen.
+- Keeper-savepercentage (keepertabel) is niet veranderd.
+- Kaart/stick (E:, F:) NIET bijgewerkt: niet aangesloten. Nieuwe versie staat
+  wel in dist.
+- Teams die alleen stops hebben (de tegenstander heeft geen enkele actie):
+  in de teamtabel vind ik de tegenstander dan via de wedstrijdteams (StatsPage en
+  vergelijking geven die mee).
+
+
+-----------------------------------------------------------------------
+UPDATE 30 NOVEMBER 2026 (3) - Block, posities, later invullen, rapport, timeouts, thema
+-----------------------------------------------------------------------
+Uit de notities van Jelle (nummers van de lijst: 1-7, 9-12, 13).
+
+Live-scherm
+- Block eigen team (1, 2): nieuwe flow Block: welke eigen speler blokte, welke
+  tegenstander schoot, positie. Knop staat nu boven "Fouten last".
+- Block tegenstander (3): zelfde flow met de tegenstander die blokt en onze speler
+  die schoot. Eigen knop Block op de tegenstanderkant.
+- Positie vragen bij Miss, Niet op doel (eigen en tegenstander) en Stop (4, 5, 6).
+  Bij Stop en Block is het de positie van het schot van de tegenstander; die staat
+  alleen als tekst bij de actie (geen plek op het veld/heatmap, want die is voor
+  schoten van het eigen team).
+- Een block telt als schot van de schutter / het schietende team (stopped in
+  stats.ts), dus het schotpercentage wordt bijgewerkt.
+- Aanpas-scherm (ActionEditor): Stop en Block hebben schutter en positie.
+- Max. 2 timeouts per team per helft: knop gaat uit bij 2, teller toont 1/2, melding
+  bij een poging. (clock.ts: MAX_TIMEOUTS_PER_HALF, timeoutsInPeriod; LivePage.tsx)
+
+Voorbereiding (7)
+- Nieuw blok "Later invullen" met aankruisvakjes: Positie, Assist, Schutter, Keeper.
+  Aangekruiste vragen worden live overgeslagen en komen bij "Nog invullen" in het
+  rapport. Nieuw optioneel veld Match.deferred (types.ts, flows.ts applyDeferred,
+  FlowSheet.tsx, MatchPrep.tsx). Terug-knop slaat automatisch beantwoorde stappen over.
+
+Rapport (9, 10, 11) - Vergelijking
+- Rij "Balverlies" heet nu "Technische fout" (telt nog steeds balverlies + passfout +
+  technische fout samen; zie open punt), "Saves" heet "Stops", en "Kaarten / 2 min" is
+  gesplitst in Gele kaart, 2 min, Rode kaart en Blauwe kaart. (analysis.ts)
+
+Tijdlijn (12)
+- De klok-start wordt vastgelegd als aanfluit (Match.startedAt) en het einde van elke
+  helft (Match.periodEnds, bij einde helft of "+"). Het scoreverloop in rapport en
+  statistieken gebruikt nu echte tijd met kloktijden op de as en een lijn bij de
+  rust. Oudere wedstrijden zonder aanfluittijd houden de wedstrijdklok. Demo-wedstrijden
+  hebben geen aanfluittijd en blijven dus op de wedstrijdklok.
+  (analysis.ts timelineAxis, ScoreFlow.tsx, MatchReport.tsx, StatsPage.tsx)
+
+Donker/licht thema (13)
+- Knop (maan/zon) rechtsboven in het menu; keuze wordt onthouden, anders geldt de
+  instelling van het apparaat. Donker geldt alleen op het scherm, printen blijft licht.
+  Het live-scherm was al donker. (theme.ts, index.css, App.tsx, main.tsx)
+
+Geen schema-wijziging in Supabase nodig (wedstrijden staan als JSON).
+Tests: 315 slagen, build slaagt. In de browser bekeken: donker thema op het overzicht,
+Block-flow en de positietabel in 2 rijen (op 1366x768).
+
+Open
+- Niet bekeken: rapport en statistieken in donker thema, tijdlijn met echte tijd (er is
+  geen wedstrijd met aanfluittijd), echte tablet.
+- "Technische fout" in de vergelijking telt ook passfouten en balverlies mee: willen
+  we dat of alleen technische fouten?
+- Nog niet gedaan: 8 (rechter tabel), 14, 15, 16 uit de lijst.
+- Kaart/stick (E:, F:) niet bijgewerkt: niet aangesloten.
+
+
+UPDATE 30 NOVEMBER 2026 (4) - Fouten last en kaarten bij de tegenstander (punt 8)
+- Live-scherm: in de kolom rechts naast de tegenstanderknoppen (boven het
+  topscorers-paneel) staat nu een paneel met de rand in de teamkleur van de tegenstander:
+  Fouten last (Pass fout, Technische fout, Onderschepping) en Kaarten (Geel, 2 Min, Rood,
+  Blauw). De kaartenrij onderaan blijft bestaan (kiest het team zelf).
+- Kaart-flow krijgt optioneel `side`: dan wordt de teamvraag overgeslagen
+  (flows.ts, LivePage.tsx). Test toegevoegd in flows.test.ts. 316 tests slagen, build slaagt.
+- Let op: bij 1366x768 past het live-scherm al niet in de breedte (horizontaal scrollen,
+  ook het topscorers-paneel viel er al half af); het nieuwe paneel zit in diezelfde
+  kolom. Op een breder scherm/tablet nog niet bekeken. Open: zo nodig kolommen smaller maken.
+
+
+UPDATE 30 NOVEMBER 2026 (5) - Fouten en kaarten per speler (punt 8, gecorrigeerd)
+- Update (4) was een misverstand: de knoppenpaneel voor de tegenstander is weer weg
+  (ook de optie `side` bij de kaart-flow). Bedoeld was een tabel.
+- Nieuw paneel "Fouten en kaarten" rechts van het topscorers-paneel: per team (kleur) per
+  speler het aantal fouten (vet) en de kaarten (geel, 2 min, rood, blauw als gekleurde
+  vakjes), met de meeste fouten bovenaan, dan de meeste kaarten. Fouten = onderschepping
+  + passfout + technische fout (zoals in de statistiektabellen). Staf staat er niet bij.
+  (live.ts foulCardRows, LivePanels.tsx FoulsPanel, LivePage.tsx; test in live.test.ts)
+- Live-scherm: 6 kolommen, en de brede kolommen kunnen nu krimpen (minmax(0,1fr)), zodat
+  het scherm bij 1366x768 zonder horizontaal scrollen past. De teamnaam boven de
+  Timeout-knop staat nu op een eigen regel zodat hij leesbaar blijft.
+- 316 tests slagen, build slaagt. Bekeken in de browser op 1366x768 (demo-wedstrijd).
+- Open: het kaartenrij onderaan en "Fouten last" links zijn ongewijzigd. Kaart/stick
+  niet bijgewerkt (niet aangesloten).
+
+
+UPDATE 30 NOVEMBER 2026 (6) - Klikken op een speler in "Fouten en kaarten"
+- Elke rij in het paneel is nu een knop. Klik opent een venster met de speler (teamkleur),
+  per soort het aantal (Pass fout, Technische fout, Onderschepping, kaarten) en daaronder
+  elk moment op volgorde van de wedstrijd (klok en helft). Klik naast het venster of op
+  Sluiten om terug te gaan.
+- Bestanden: LivePanels.tsx (FoulDetail), live.ts (playerFoulActions), LivePage.tsx
+  (actions doorgeven), live.test.ts. 317 tests slagen, build slaagt; in de browser bekeken.
+- Open: het venster is alleen lezen (aanpassen/verwijderen kan nog via de geschiedenis links).
+  Kaart/stick niet bijgewerkt (niet aangesloten).

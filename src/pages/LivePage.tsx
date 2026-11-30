@@ -13,12 +13,15 @@ import {
   capGameMs,
   countdownMs,
   halfEnded,
+  withPeriodEnd,
+  MAX_TIMEOUTS_PER_HALF,
+  timeoutsInPeriod,
   periodChange,
   periodStartMs,
   HALF_MS,
 } from '../lib/clock'
 import type { FlowSpec } from '../lib/flows'
-import { matchStarted, topScorerRows } from '../lib/live'
+import { foulCardRows, matchStarted, topScorerRows } from '../lib/live'
 import { matchColors, textOn } from '../lib/teamColors'
 import {
   opponentTeamId,
@@ -31,7 +34,7 @@ import { score } from '../lib/stats'
 import { formatClock } from '../lib/time'
 import FlowSheet from '../components/live/FlowSheet'
 import MatchPrep from '../components/MatchPrep'
-import { PenaltyList, ScorersPanel } from '../components/live/LivePanels'
+import { FoulsPanel, PenaltyList, ScorersPanel } from '../components/live/LivePanels'
 import LiveHistory from '../components/live/LiveHistory'
 import StatsPage from './StatsPage'
 import type { Action, ActionType, Match, Player, Side, Team } from '../types'
@@ -233,9 +236,10 @@ function LiveScreen({
       void repo.updateMatch(match.id, {
         clockMs: periodStartMs(period) + HALF_MS,
         clockStartedAt: undefined,
+        periodEnds: withPeriodEnd(match.periodEnds, period, Date.now()),
       })
     }
-  }, [clock, ended, match.id, period])
+  }, [clock, ended, match.id, match.periodEnds, period])
 
   const ownId = ownTeamId(match)
   const oppId = opponentTeamId(match)
@@ -280,6 +284,8 @@ function LiveScreen({
       flash(period < periods ? 'Ga eerst naar de volgende helft (+)' : 'De wedstrijd is afgelopen', true)
       return
     }
+    // The first Start is the start whistle: remember the real time for the report.
+    if (!clock.running && !match.startedAt) void repo.updateMatch(match.id, { startedAt: Date.now() })
     clock.toggle()
   }
 
@@ -292,6 +298,8 @@ function LiveScreen({
       currentPeriod: change.period,
       clockMs: change.clockMs,
       clockStartedAt: undefined,
+      // Going to the next half: the half that was playing is over (real time, for the report).
+      ...(delta === 1 ? { periodEnds: withPeriodEnd(match.periodEnds, period, Date.now()) } : {}),
     })
   }
 
@@ -347,6 +355,9 @@ function LiveScreen({
               Niet op doel
             </PadButton>
           </div>
+          <PadButton color={color} className="min-h-[64px]" onClick={() => start({ kind: 'block', side: 'own' })}>
+            Block
+          </PadButton>
           <div className="rounded-xl bg-black/20 p-2">
             <div className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">
               Fouten last
@@ -363,9 +374,6 @@ function LiveScreen({
               </PadButton>
             </div>
           </div>
-          <PadButton color={color} className="min-h-[64px]" onClick={() => start(single('own', 'block'))}>
-            Block
-          </PadButton>
         </div>
       )
     return (
@@ -382,6 +390,9 @@ function LiveScreen({
         <PadButton color={color} onClick={() => start({ kind: 'penalty', side: 'opp' })}>
           7 meter
         </PadButton>
+        <PadButton color={color} className="col-span-2" onClick={() => start({ kind: 'block', side: 'opp' })}>
+          Block
+        </PadButton>
       </div>
     )
   }
@@ -389,6 +400,11 @@ function LiveScreen({
   /** Timeout: the clock stops (by hand it starts again); only counted for the report. */
   async function timeout(side: Side) {
     if (finished) return
+    if (timeoutsInPeriod(match.timeouts, sideTeamId(side), period) >= MAX_TIMEOUTS_PER_HALF)
+      return flash(
+        `${shortName(teamOf(sideTeamId(side)))} heeft al ${MAX_TIMEOUTS_PER_HALF} timeouts gehad in deze helft`,
+        true,
+      )
     const ms = Math.round(capGameMs(clock.get(), period))
     clock.release()
     if (clock.running) await repo.updateMatch(match.id, { clockMs: ms, clockStartedAt: undefined })
@@ -400,23 +416,26 @@ function LiveScreen({
   const sideHeader = (side: Side) => {
     const t = teamOf(sideTeamId(side))
     const color = sideColor(side)
-    const count = (match.timeouts ?? []).filter((x) => x.teamId === sideTeamId(side)).length
+    const count = timeoutsInPeriod(match.timeouts, sideTeamId(side), period)
     return (
-      <div className="flex items-center gap-2 text-sm font-bold">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
         <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: color }} />
-        <span className="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1 basis-[calc(100%-1.25rem)] truncate">
           {t?.name ?? '?'} <span className="font-normal text-white/60">· {side === 'home' ? 'Thuis' : 'Uit'}</span>
         </span>
         <button
           type="button"
           onClick={() => void timeout(side)}
-          disabled={finished}
-          className="min-h-11 shrink-0 rounded-lg border border-white/30 px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40"
+          disabled={finished || count >= MAX_TIMEOUTS_PER_HALF}
+          className="min-h-11 ml-auto shrink-0 rounded-lg border border-white/30 px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40"
         >
           Timeout
         </button>
-        <span className="w-4 text-xs tabular-nums text-white/60" aria-label={`Timeouts: ${count}`}>
-          {count}
+        <span
+          className="w-8 text-xs tabular-nums text-white/60"
+          aria-label={`Timeouts in deze helft: ${count} van ${MAX_TIMEOUTS_PER_HALF}`}
+        >
+          {count}/{MAX_TIMEOUTS_PER_HALF}
         </span>
       </div>
     )
@@ -426,10 +445,10 @@ function LiveScreen({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 top-14 z-10 overflow-y-auto text-white"
+      className="live-root fixed inset-x-0 bottom-0 top-14 z-10 overflow-y-auto text-white"
       style={{ background: '#2a2c30', fontFamily: 'system-ui, sans-serif' }}
     >
-      <div className="mx-auto grid min-h-full max-w-[1440px] gap-3 p-3 lg:h-full lg:grid-cols-[16rem_1fr_17rem_1fr_15rem] lg:grid-rows-[1fr_auto]">
+      <div className="mx-auto grid min-h-full max-w-[1440px] gap-3 p-3 lg:h-full lg:grid-cols-[15rem_minmax(0,1fr)_17rem_minmax(0,1fr)_14rem_13rem] lg:grid-rows-[1fr_auto]">
         {/* Far left: history of the actions */}
         <LiveHistory
           match={match}
@@ -560,7 +579,7 @@ function LiveScreen({
           </div>
         </div>
 
-        {/* Far right: top scorers */}
+        {/* Right: top scorers */}
         <div className="flex min-h-0 flex-col gap-3">
           <ScorersPanel
             opponent={topScorerRows(actions, oppId)}
@@ -570,8 +589,19 @@ function LiveScreen({
           />
         </div>
 
+        {/* Far right: mistakes and cards per player, next to the top scorers */}
+        <div className="flex min-h-0 flex-col gap-3">
+          <FoulsPanel
+            opponent={foulCardRows(actions, oppId)}
+            own={foulCardRows(actions, ownId)}
+            players={players}
+            actions={actions}
+            colors={{ own: colors.own.main, opp: colors.opp.main }}
+          />
+        </div>
+
         {/* Bottom: one row from the history to the stats panel: cards, 2 minutes, ending the match */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:col-span-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:col-span-6">
           <PadButton
             color="#eab308"
             textColor="#111"

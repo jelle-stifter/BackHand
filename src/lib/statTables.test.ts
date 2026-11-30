@@ -17,8 +17,8 @@ describe('fieldPlayerCells', () => {
       totals({ goal: 3, shot: 2, penalty_goal: 1, penalty_saved: 1, penalty_miss: 1, off_target: 4 }),
     )
     expect(c.totalGoals).toBe(4) // goals + 7m goals
-    expect(c.totalShots).toBe(8) // 3 + 2 + 1 + 1 + 1; "niet op doel" tel je niet mee
-    expect(c.shotPct).toBe(50) // 4 / 8
+    expect(c.totalShots).toBe(12) // 3 + 2 + 1 + 1 + 1 + 4 (niet op doel telt ook als schot)
+    expect(c.shotPct).toBe(33) // 4 / 12
   })
 
   it('rounds the percentage to whole percents', () => {

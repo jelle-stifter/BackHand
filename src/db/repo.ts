@@ -9,6 +9,7 @@ import {
   type Match,
   type MatchFormat,
   type Player,
+  type PlayerPositionCode,
   type PositionCode,
   type Side,
   type Team,
@@ -35,7 +36,7 @@ export function createRepo(db: PivotalDB = defaultDb) {
   }
 
   /** Full name + abbreviation of a typed position; throws a clear message when unknown. */
-  function withPosition<T extends { position?: string; positionCode?: PositionCode }>(p: T): T {
+  function withPosition<T extends { position?: string; positionCode?: PlayerPositionCode }>(p: T): T {
     if (p.position === undefined) return p
     const r = normalizePosition(p.position)
     if (!r.ok) throw new Error(r.error)
@@ -255,7 +256,14 @@ export function createRepo(db: PivotalDB = defaultDb) {
       }
       // Only store a position when a complete one was given; a position code
       // gets its representative spot so the heatmaps can use it.
-      const spot = x !== undefined && y !== undefined ? { x, y } : input.position ? POSITION_POINT[input.position] : undefined
+      // A stop or block has the position of the opponent's shot: stored as text only,
+      // it has no spot on the court of the team that logged it.
+      const spot =
+        x !== undefined && y !== undefined
+          ? { x, y }
+          : input.position && input.type !== 'save' && input.type !== 'block'
+            ? POSITION_POINT[input.position]
+            : undefined
       if (spot) {
         action.x = spot.x
         action.y = spot.y
@@ -312,7 +320,14 @@ export function createRepo(db: PivotalDB = defaultDb) {
         }
       }
       // A position code gets its representative spot (heatmaps), unless a spot was given.
-      if (patch.position !== undefined && patch.x === undefined && patch.y === undefined) {
+      const finalType = patch.type ?? current.type
+      if (
+        patch.position !== undefined &&
+        patch.x === undefined &&
+        patch.y === undefined &&
+        finalType !== 'save' &&
+        finalType !== 'block'
+      ) {
         const spot = POSITION_POINT[patch.position]
         next.x = spot.x
         next.y = spot.y

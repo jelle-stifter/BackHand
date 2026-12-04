@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Laptop</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div id="status" class="status wait" role="status" aria-live="polite"></div>
+<main>
+  <h1>Laptop</h1>
+  <form id="goalForm" class="row" autocomplete="off">
+    <label for="num">Rugnummer</label>
+    <input id="num" type="number" inputmode="numeric" min="1" max="99" step="1">
+    <button id="goalBtn" class="btn primary" type="submit">Goal</button>
+  </form>
+  <p id="err" class="err"></p>
+  <h2>Laatste goals</h2>
+  <ul id="list" class="list"></ul>
+</main>
+<script src="/common.js"></script>
+<script src="/laptop.js"></script>
+</body></html>

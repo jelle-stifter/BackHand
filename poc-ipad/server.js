@@ -1,0 +1,186 @@
+// Proefversie: HTTPS + WSS server. Enige dependency: ws.
+import https from 'node:https'
+import http from 'node:http'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { WebSocketServer } from 'ws'
+import { openStore } from './store.js'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const PORT = Number(process.env.PORT || 8443)
+const HOST = process.env.HOST || '0.0.0.0' // alle netwerkkaarten, geen vast IP in de code
+const CERT = process.env.CERT || path.join(here, 'certs', 'server.pem')
+const KEY = process.env.KEY || path.join(here, 'certs', 'server-key.pem')
+const DATA_DIR = process.env.DATA_DIR || path.join(here, 'data')
+const TEST_HTTP = process.env.POC_TEST_HTTP === '1' // alleen voor geautomatiseerde tests
+
+export const POSITIONS = ['LH', 'RH', 'LO', 'RO', 'M', 'C', 'CC', 'BR', 'P']
+export const ATTACK_TYPES = ['positie', 'tegenaanval', 'snelle', 'overtal', 'ondertal']
+
+// Alleen deze bestanden worden aangeboden (geen padtruc mogelijk).
+const FILES = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/laptop': ['laptop.html', 'text/html; charset=utf-8'],
+  '/ipad': ['ipad.html', 'text/html; charset=utf-8'],
+  '/common.js': ['common.js', 'text/javascript; charset=utf-8'],
+  '/laptop.js': ['laptop.js', 'text/javascript; charset=utf-8'],
+  '/ipad.js': ['ipad.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+}
+
+const ID_RE = /^[a-z0-9-]{8,64}$/
+
+function cleanDetails(d) {
+  if (!d || typeof d !== 'object') return null
+  const out = {}
+  if (POSITIONS.includes(d.position)) out.position = d.position
+  if (Number.isInteger(d.corner) && d.corner >= 0 && d.corner <= 8) out.corner = d.corner
+  if (ATTACK_TYPES.includes(d.attackType)) out.attackType = d.attackType
+  if (d.assist === 'none') out.assist = 'none'
+  else if (Number.isInteger(d.assist) && d.assist >= 1 && d.assist <= 99) out.assist = d.assist
+  return out
+}
+
+export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert = CERT, key = KEY, plainHttp = TEST_HTTP } = {}) {
+  const store = openStore(dataDir)
+  const handler = (req, res) => {
+    const url = new URL(req.url, 'http://x')
+    const entry = Object.hasOwn(FILES, url.pathname) ? FILES[url.pathname] : null
+    if (req.method !== 'GET' || !entry) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('Niet gevonden')
+      return
+    }
+    fs.readFile(path.join(here, 'public', entry[0]), (err, buf) => {
+      if (err) {
+        res.writeHead(500)
+        res.end('Fout')
+        return
+      }
+      res.writeHead(200, { 'content-type': entry[1], 'cache-control': 'no-store' })
+      res.end(buf)
+    })
+  }
+  const server = plainHttp
+    ? http.createServer(handler)
+    : https.createServer({ cert: fs.readFileSync(cert), key: fs.readFileSync(key) }, handler)
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
+  server.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url, 'http://x')
+    const role = url.searchParams.get('role')
+    if (url.pathname !== '/ws' || (role !== 'laptop' && role !== 'ipad')) {
+      socket.destroy()
+      return
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.role = role
+      wss.emit('connection', ws)
+    })
+  })
+
+  const send = (ws, msg) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify(msg))
+  }
+  const broadcast = (msg) => wss.clients.forEach((c) => send(c, msg))
+  const presence = () => {
+    const p = { t: 'presence', laptop: 0, ipad: 0 }
+    wss.clients.forEach((c) => {
+      if (c.readyState === 1) p[c.role]++
+    })
+    return p
+  }
+
+  wss.on('connection', (ws) => {
+    ws.isAlive = true
+    ws.on('pong', () => (ws.isAlive = true))
+    send(ws, { t: 'hello', goals: store.all() })
+    broadcast(presence())
+
+    ws.on('message', (raw) => {
+      ws.isAlive = true
+      let m
+      try {
+        m = JSON.parse(raw.toString())
+      } catch {
+        return
+      }
+      if (!m || typeof m !== 'object') return
+      if (m.t === 'ping') return send(ws, { t: 'pong' })
+      if (typeof m.id !== 'string' || !ID_RE.test(m.id)) return
+
+      if (m.t === 'goal' && ws.role === 'laptop') {
+        const number = Number(m.number)
+        if (!Number.isInteger(number) || number < 1 || number > 99) return send(ws, { t: 'nack', id: m.id })
+        const ts = Number.isFinite(m.ts) && Math.abs(m.ts - Date.now()) < 7 * 24 * 3600e3 ? m.ts : Date.now()
+        const isNew = store.addGoal(m.id, number, ts)
+        send(ws, { t: 'ack', id: m.id })
+        if (isNew) broadcast({ t: 'goal', goal: store.get(m.id) })
+      } else if (m.t === 'submit' && ws.role === 'ipad') {
+        if (!store.get(m.id) || (m.status !== 'saved' && m.status !== 'later')) return send(ws, { t: 'nack', id: m.id })
+        const changed = store.setDetails(m.id, m.status, cleanDetails(m.data), Date.now())
+        send(ws, { t: 'ack', id: m.id })
+        if (changed) broadcast({ t: 'update', goal: store.get(m.id) })
+      }
+    })
+    ws.on('close', () => broadcast(presence()))
+    ws.on('error', () => {})
+  })
+
+  // Dode verbindingen (kabel eruit) opruimen.
+  const beat = setInterval(() => {
+    wss.clients.forEach((c) => {
+      if (!c.isAlive) return c.terminate()
+      c.isAlive = false
+      c.ping()
+    })
+  }, 5000)
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, host, () => {
+      resolve({
+        server,
+        port: server.address().port,
+        store,
+        close: () =>
+          new Promise((r) => {
+            clearInterval(beat)
+            wss.clients.forEach((c) => c.terminate())
+            wss.close()
+            server.close(() => {
+              store.close()
+              r()
+            })
+            server.closeAllConnections?.()
+          }),
+      })
+    })
+  })
+}
+
+function printUrls(port) {
+  const scheme = TEST_HTTP ? 'http' : 'https'
+  console.log('Server draait. Open op een apparaat in hetzelfde netwerk:')
+  const names = [`${os.hostname().toLowerCase()}.local`]
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) names.push(a.address)
+  console.log(`  Laptop: ${scheme}://localhost:${port}/laptop`)
+  for (const n of names) console.log(`  Tweede scherm: ${scheme}://${n}:${port}/ipad`)
+  console.log(`Gegevens: ${path.join(DATA_DIR, 'goals.jsonl')}`)
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!TEST_HTTP && (!fs.existsSync(CERT) || !fs.existsSync(KEY))) {
+    console.error(`Certificaat niet gevonden (${CERT}). Draai eerst: .\\setup-cert.ps1  (zie README.md)`)
+    process.exit(1)
+  }
+  startServer()
+    .then((s) => printUrls(s.port))
+    .catch((e) => {
+      console.error('Starten mislukt:', e.code === 'EADDRINUSE' ? `poort ${PORT} is al in gebruik` : e.message)
+      process.exit(1)
+    })
+}

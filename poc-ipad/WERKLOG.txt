@@ -1,0 +1,8 @@
+5 DECEMBER 2026 - poc-ipad (branch poc-ipad)
+- Wat: losstaande proef in map poc-ipad: Node-server (https+wss, alleen dependency ws),
+  /laptop (Goal + rugnummer) en /ipad (formulier, wachtrij, later invullen), opslag in
+  data/goals.jsonl, test.mjs, setup-cert.ps1.
+- Waarom: testen of een actie op de laptop een vervolgscherm op een tweede toestel opent, offline.
+- Buiten poc-ipad alleen .gitignore aangepast (certs, data, *.pem, *.key, rootCA*).
+- Bewust niet in het hoofd-WERKLOG.txt gezet (opdracht: niets buiten poc-ipad wijzigen).
+- Open: nog niet getest met mkcert, de echte Pi, Safari/iPad en Windows Firewall.

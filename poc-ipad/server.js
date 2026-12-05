@@ -32,6 +32,13 @@ const FILES = {
 
 const ID_RE = /^[a-z0-9-]{8,64}$/
 
+const num3 = (n) => Math.round(n * 1000) / 1000
+function cleanPoint(p) {
+  if (!p || typeof p !== 'object' || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null
+  return { x: num3(Math.min(1, Math.max(0, p.x))), y: num3(Math.min(1, Math.max(0, p.y))) }
+}
+
+// Details van het tweede scherm. Alleen bekende velden, met grenzen (de server vertrouwt de invoer niet).
 function cleanDetails(d) {
   if (!d || typeof d !== 'object') return null
   const out = {}
@@ -40,6 +47,17 @@ function cleanDetails(d) {
   if (ATTACK_TYPES.includes(d.attackType)) out.attackType = d.attackType
   if (d.assist === 'none') out.assist = 'none'
   else if (Number.isInteger(d.assist) && d.assist >= 1 && d.assist <= 99) out.assist = d.assist
+  // Schotkaart zoals in het rapport: schietpositie, stuit, baltraject (null = leeggemaakt), notitie.
+  for (const k of ['shooter', 'bounce']) {
+    if (d[k] === null) out[k] = null
+    else if (cleanPoint(d[k])) out[k] = cleanPoint(d[k])
+  }
+  if (d.path === null) out.path = null
+  else if (Array.isArray(d.path)) {
+    const pts = d.path.slice(0, 600).map(cleanPoint).filter(Boolean)
+    out.path = pts.length > 1 ? pts : null
+  }
+  if (typeof d.note === 'string') out.note = d.note.trim().slice(0, 500)
   return out
 }
 
@@ -116,7 +134,8 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
         if (!Number.isInteger(number) || number < 1 || number > 99) return send(ws, { t: 'nack', id: m.id })
         const ts = Number.isFinite(m.ts) && Math.abs(m.ts - Date.now()) < 7 * 24 * 3600e3 ? m.ts : Date.now()
         const kind = m.kind === 'doel' ? 'doel' : undefined
-        const isNew = store.addGoal(m.id, number, ts, kind)
+        const init = kind && m.init && cleanPoint(m.init.shooter) ? { shooter: cleanPoint(m.init.shooter) } : undefined
+        const isNew = store.addGoal(m.id, number, ts, kind, init)
         send(ws, { t: 'ack', id: m.id })
         if (isNew) broadcast({ t: 'goal', goal: store.get(m.id) })
       } else if (m.t === 'submit' && ws.role === 'ipad') {

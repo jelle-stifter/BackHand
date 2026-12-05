@@ -152,6 +152,24 @@ try {
   await sleep(200)
   check('tweede scherm mag geen goals aanmaken', !logLines().some((l) => l.includes('eeeeeeee')))
 
+  console.log('--- 7b. Schotkaart vanuit de app (kind=doel): schietpositie, stuit, baltraject, doelvak, notitie ---')
+  const idD = 'dddddddd-0007'
+  laptop.send({ t: 'goal', kind: 'doel', id: idD, number: 9, ts: Date.now(), init: { shooter: { x: 0.77, y: 0.25 } } })
+  const gd = await ipad.waitFor((m) => m.t === 'goal' && m.goal.id === idD)
+  check('doelpunt met kind=doel en beginpositie komt bij het tweede scherm', gd?.goal.kind === 'doel' && gd.goal.init?.shooter.x === 0.77, JSON.stringify(gd?.goal))
+  const longPath = Array.from({ length: 700 }, (_, i) => ({ x: 0.6 + i / 2000, y: 0.5 }))
+  ipad.send({ t: 'submit', id: idD, status: 'later', data: { bounce: { x: 0.9, y: 0.4 } } })
+  const ld = await laptop.waitFor((m) => m.t === 'update' && m.goal.id === idD && m.goal.status === 'later')
+  check('Later invullen bewaart het halve resultaat (stuit)', ld?.goal.details.bounce.y === 0.4)
+  ipad.send({ t: 'submit', id: idD, status: 'saved', data: { corner: 6, shooter: { x: 0.8, y: 0.31234 }, bounce: { x: 0.95, y: 0.4 }, path: longPath, note: '  mooi  ', hack: '<script>', position: 'ZZ' } })
+  const sd = await laptop.waitFor((m) => m.t === 'update' && m.goal.id === idD && m.goal.status === 'saved')
+  const dd = sd?.goal.details
+  check('opgeslagen: doelvak, schietpositie (afgerond), stuit en notitie (getrimd)', dd?.corner === 6 && dd.shooter.y === 0.312 && dd.bounce.x === 0.95 && dd.note === 'mooi', JSON.stringify({ ...dd, path: '...' }))
+  check('baltraject wordt begrensd tot 600 punten en onbekende velden worden weggegooid', dd?.path.length === 600 && dd.hack === undefined && dd.position === undefined)
+  ipad.send({ t: 'submit', id: idD, status: 'saved', data: { corner: 1, bounce: null, path: null, shooter: null } })
+  await sleep(300)
+  check('een opgeslagen schotkaart wordt niet meer overschreven', logLines().filter((l) => l.includes(idD)).length === 3)
+
   console.log('--- 8. Server herstarten zonder dataverlies ---')
   const snapshotBefore = JSON.stringify((await (async () => { const c = new Client('ipad'); await c.opened; const h = await c.waitFor((m) => m.t === 'hello'); await c.close(); return h.goals })()))
   laptop.ws.terminate(); ipad.ws.terminate()
@@ -162,7 +180,7 @@ try {
   await startChild()
   laptop = new Client('laptop'); await laptop.opened
   const h2 = await laptop.waitFor((m) => m.t === 'hello')
-  check('na herstart zijn alle 3 goals er nog', h2.goals.length === 3)
+  check('na herstart zijn alle 4 goals er nog', h2.goals.length === 4)
   check('na herstart zijn alle gegevens identiek (ook status en details)', JSON.stringify(h2.goals) === snapshotBefore)
   laptop.send({ t: 'goal', id: 'gggggggg-0006', number: 21, ts: Date.now() })
   check('na herstart (met afgebroken regel) kan een nieuwe goal worden opgeslagen', !!(await laptop.waitFor((m) => m.t === 'ack' && m.id === 'gggggggg-0006')))
@@ -170,7 +188,7 @@ try {
   await startChild()
   const l3 = new Client('laptop'); await l3.opened
   const h3 = await l3.waitFor((m) => m.t === 'hello')
-  check('nieuwe goal overleeft ook de tweede herstart', h3.goals.length === 4 && h3.goals.some((g) => g.id === 'gggggggg-0006'))
+  check('nieuwe goal overleeft ook de tweede herstart', h3.goals.length === 5 && h3.goals.some((g) => g.id === 'gggggggg-0006'))
   await l3.close()
   console.log('    Bestand goals.jsonl:')
   logLines().forEach((l) => console.log('      ' + l))

@@ -27,3 +27,7 @@
 5 DECEMBER 2026 (3) - Koppeling met de echte app
 - Server/store: goal heeft optioneel veld kind ('doel'); ipad.js toont dan alleen het doelschema (groot, met Opslaan /
   Later invullen). Het volledige formulier gebruikt hetzelfde doelschema. Zie ook het hoofd-WERKLOG.txt.
+
+5 DECEMBER 2026 (4) - Schotkaart op het tweede scherm (kind=doel)
+- ipad.js: halve veld (SVG, zelfde frame als de app), standen Schietpositie/Stuit/Baltraject, Wis-knoppen, doelschema,
+  notitie. Server: cleanDetails accepteert shooter/bounce/path/note (met grenzen). Zie hoofd-WERKLOG.txt.

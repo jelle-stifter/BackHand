@@ -8,4 +8,4 @@ pkill -x chromium 2>/dev/null; sleep 1
 # --ignore-certificate-errors-spki-list: vertrouwt precies het certificaat van de laptop (hash van de publieke sleutel).
 exec chromium --user-data-dir="$HOME/poc-ipad/profile" --ozone-platform=wayland --kiosk \
   --no-first-run --test-type --disable-session-crashed-bubble --noerrdialogs --disable-features=Translate \
-  --password-store=basic --ignore-certificate-errors-spki-list='__SPKI__' "$URL"
+  --password-store=basic --ignore-certificate-errors-spki-list='__SPKI__' "$URL" "$@"

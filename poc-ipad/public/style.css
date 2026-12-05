@@ -2,7 +2,7 @@
 html, body { margin: 0; }
 body { font: 18px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: #101820; color: #f2f5f7; -webkit-text-size-adjust: 100%; }
 button, input { font: inherit; touch-action: manipulation; }
-main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+main { max-width: 1600px; margin: 0 auto; padding: 16px; }
 h1 { font-size: 28px; margin: 8px 0 16px; }
 h2 { font-size: 20px; margin: 20px 0 8px; color: #9db2c2; }
 .status { display: flex; gap: 12px; flex-wrap: wrap; padding: 14px 16px; font-size: 22px; font-weight: 700; }
@@ -29,7 +29,7 @@ ul.list li { padding: 10px 14px; margin-bottom: 6px; background: #1c2b38; border
 .tag.unsent { background: #9b1c1c; }
 .err { color: #ffb4b4; min-height: 1.4em; font-weight: 600; }
 .muted { color: #9db2c2; }
-.cols { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+.cols { display: grid; grid-template-columns: 3fr 1fr; gap: 20px; }
 @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
 a { color: #9cc9ff; }
 .pad { grid-template-columns: repeat(3, 90px); margin-top: 10px; }
@@ -43,3 +43,11 @@ input[readonly] { cursor: default; }
 .goal .cell[aria-pressed="true"] .dot { font-size: 56px; color: #fff; }
 .goalhint { margin: 8px 0 0; font-size: 18px; }
 .btn.big { min-height: 80px; font-size: 26px; padding: 12px 32px; }
+.shotcard { grid-column: 1; }
+.doelcols { display: grid; grid-template-columns: minmax(0, min(100%, 66vh)) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .doelcols { grid-template-columns: 1fr; } }
+.court { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; background: #f3f4f6; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; margin-top: 10px; }
+.seg .btn { min-height: 56px; font-size: 20px; padding: 6px 8px; }
+.wis { margin-top: 10px; gap: 8px; }
+.wis .btn { min-height: 48px; font-size: 16px; padding: 6px 12px; }
+textarea.note { width: 100%; font: inherit; font-size: 18px; padding: 8px 12px; border: 3px solid #4b6478; border-radius: 14px; background: #fff; color: #111; }

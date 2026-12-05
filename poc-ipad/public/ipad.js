@@ -91,6 +91,7 @@
       b.appendChild(Poc.el('span', { class: 'dot', 'aria-hidden': 'true' }, '●'))
       b.addEventListener('click', function () {
         form.corner = i
+        if (form.redraw) form.redraw()
         Array.prototype.forEach.call(frame.children, function (c) { c.setAttribute('aria-pressed', 'false') })
         b.setAttribute('aria-pressed', 'true')
         var hint = wrap.querySelector('.goalhint')
@@ -103,30 +104,155 @@
     return wrap
   }
 
+  // ---- Schotkaart zoals in het rapport (Bewerk): halve veld met Schietpositie, Stuit, Baltraject + doelschema + notitie ----
+  var NS = 'http://www.w3.org/2000/svg'
+  var W = 40, H = 20 // halve veld in meters; doel bovenaan (zelfde frame als de app: x=1 is de doellijn)
+  var GOAL_Y0 = 0.425, GOAL_W = 0.15
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS(NS, tag)
+    for (var k in attrs || {}) e.setAttribute(k, attrs[k])
+    return e
+  }
+  function area(r) {
+    return 'M' + W + ' ' + (8.5 - r) + 'A' + r + ' ' + r + ' 0 0 0 ' + (W - r) + ' 8.5L' + (W - r) + ' 11.5A' + r + ' ' + r + ' 0 0 0 ' + W + ' ' + (11.5 + r)
+  }
+  function cellEnd(cell) { return { x: 1, y: GOAL_Y0 + (((cell % 3) + 0.5) / 3) * GOAL_W } }
+  function pts(list) { return list.map(function (p) { return p.x * W + ',' + p.y * H }).join(' ') }
+
+  function courtSvg() {
+    var svg = svgEl('svg', { viewBox: '-1 -41 22 22', role: 'img', 'aria-label': 'Halve veld: tik de schietpositie, de stuit of teken het baltraject', class: 'court' })
+    var g = svgEl('g', { transform: 'rotate(-90)' })
+    var lines = svgEl('g', { fill: 'none', stroke: '#4b5563', 'stroke-width': '0.15', 'pointer-events': 'none' })
+    lines.appendChild(svgEl('rect', { x: 20, y: 0, width: 20, height: 20 }))
+    lines.appendChild(svgEl('rect', { x: W, y: 8.5, width: 0.9, height: 3, 'stroke-width': '0.25' }))
+    lines.appendChild(svgEl('path', { d: area(6) }))
+    lines.appendChild(svgEl('path', { d: area(9), 'stroke-dasharray': '0.6 0.5' }))
+    lines.appendChild(svgEl('line', { x1: W - 7, y1: 9.5, x2: W - 7, y2: 10.5 }))
+    g.appendChild(lines)
+    var dyn = svgEl('g', { 'pointer-events': 'none' })
+    g.appendChild(dyn)
+    svg.appendChild(g)
+    return { svg: svg, dyn: dyn }
+  }
+
+  function toNorm(svg, ev) {
+    var r = svg.getBoundingClientRect()
+    var sx = ((ev.clientX - r.left) / r.width) * 22 - 1 // = y in meters
+    var sy = ((ev.clientY - r.top) / r.height) * 22 - 41 // = -x in meters
+    return { x: Math.min(1, Math.max(0.5, -sy / W)), y: Math.min(1, Math.max(0, sx / H)) }
+  }
+
+  function buildShotCard(g) {
+    var init = g.init || {}
+    if (!effData(g)) form.shooter = init.shooter || null
+    formArea.classList.add('shotcard')
+    var cols = Poc.el('div', { class: 'doelcols' })
+    var left = Poc.el('div')
+    var right = Poc.el('div')
+
+    // Drie standen, net als in het rapport.
+    var mode = 'shooter'
+    var seg = Poc.el('div', { class: 'grid g3 seg', role: 'group', 'aria-label': 'Wat teken je' })
+    var MODES = [['shooter', 'Schietpositie'], ['bounce', 'Stuit'], ['draw', 'Baltraject']]
+    MODES.forEach(function (m) {
+      var b = Poc.el('button', { class: 'btn', type: 'button', 'aria-pressed': String(mode === m[0]) }, m[1])
+      b.addEventListener('click', function () {
+        mode = m[0]
+        Array.prototype.forEach.call(seg.children, function (c) { c.setAttribute('aria-pressed', 'false') })
+        b.setAttribute('aria-pressed', 'true')
+      })
+      seg.appendChild(b)
+    })
+    left.appendChild(seg)
+
+    var court = courtSvg()
+    var svg = court.svg, dyn = court.dyn
+    left.appendChild(svg)
+
+    function redraw() {
+      while (dyn.firstChild) dyn.removeChild(dyn.firstChild)
+      var end = form.corner !== undefined ? cellEnd(form.corner) : null
+      var route = [form.shooter, form.bounce, end].filter(Boolean)
+      if (route.length > 1) dyn.appendChild(svgEl('polyline', { points: pts(route), fill: 'none', stroke: '#111827', 'stroke-width': '0.25', 'stroke-linejoin': 'round' }))
+      if (form.path && form.path.length > 1) dyn.appendChild(svgEl('polyline', { points: pts(form.path), fill: 'none', stroke: '#6b7280', 'stroke-width': '0.3', 'stroke-dasharray': '0.5 0.4', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }))
+      if (end) dyn.appendChild(svgEl('circle', { cx: end.x * W, cy: end.y * H, r: '0.4', fill: '#111827' }))
+      if (form.bounce) dyn.appendChild(svgEl('circle', { cx: form.bounce.x * W, cy: form.bounce.y * H, r: '0.55', fill: '#fff', stroke: '#111827', 'stroke-width': '0.2' }))
+      if (form.shooter) dyn.appendChild(svgEl('circle', { cx: form.shooter.x * W, cy: form.shooter.y * H, r: '0.6', fill: '#111827', stroke: '#fff', 'stroke-width': '0.15' }))
+      wis.shooter.disabled = !form.shooter
+      wis.bounce.disabled = !form.bounce
+      wis.path.disabled = !(form.path && form.path.length > 0)
+    }
+    form.redraw = redraw
+
+    var drawing = null
+    svg.addEventListener('pointerdown', function (ev) {
+      var p = toNorm(svg, ev)
+      if (mode === 'shooter') form.shooter = p
+      else if (mode === 'bounce') form.bounce = p
+      else {
+        try { svg.setPointerCapture(ev.pointerId) } catch (e) {}
+        drawing = [p]
+        form.path = drawing
+      }
+      redraw()
+    })
+    svg.addEventListener('pointermove', function (ev) {
+      if (mode !== 'draw' || !drawing) return
+      drawing.push(toNorm(svg, ev))
+      redraw()
+    })
+    function stop() { drawing = null }
+    svg.addEventListener('pointerup', stop)
+    svg.addEventListener('pointercancel', stop)
+
+    var wisRow = Poc.el('div', { class: 'row wis' })
+    var wis = {}
+    ;[['shooter', 'Wis schietpositie'], ['bounce', 'Wis stuit'], ['path', 'Wis baltraject']].forEach(function (w) {
+      var b = Poc.el('button', { class: 'btn', type: 'button' }, w[1])
+      b.addEventListener('click', function () { form[w[0]] = w[0] === 'path' ? [] : null; redraw() })
+      wis[w[0]] = b
+      wisRow.appendChild(b)
+    })
+    left.appendChild(wisRow)
+
+    right.appendChild(Poc.el('h2', null, 'Doel (vanuit de schutter)'))
+    right.appendChild(goalDiagram())
+    right.appendChild(Poc.el('h2', null, 'Notitie bij deze actie'))
+    var note = Poc.el('textarea', { rows: '2', class: 'note', 'aria-label': 'Notitie bij deze actie', maxlength: '500' })
+    note.value = form.note || ''
+    note.addEventListener('input', function () { form.note = note.value })
+    right.appendChild(note)
+
+    var err = Poc.el('p', { class: 'err', role: 'alert' })
+    right.appendChild(err)
+    var act = Poc.el('div', { class: 'row' })
+    var save = Poc.el('button', { class: 'btn primary big', type: 'button' }, 'Opslaan')
+    var later = Poc.el('button', { class: 'btn secondary big', type: 'button' }, 'Later invullen')
+    save.addEventListener('click', function () {
+      var anything = form.corner !== undefined || form.shooter || form.bounce || (form.path && form.path.length > 1) || (form.note || '').trim()
+      if (!anything) { err.textContent = 'Vul minstens \u00e9\u00e9n onderdeel in, of kies Later invullen.'; return }
+      finish(g.id, 'saved')
+    })
+    later.addEventListener('click', function () { finish(g.id, 'later') })
+    act.appendChild(save)
+    act.appendChild(later)
+    right.appendChild(act)
+
+    cols.appendChild(left)
+    cols.appendChild(right)
+    formArea.appendChild(cols)
+    redraw()
+  }
+
   function buildForm(g) {
     var d = effData(g) || {}
-    form = { position: d.position, corner: d.corner, attackType: d.attackType, assist: d.assist }
+    form = { position: d.position, corner: d.corner, attackType: d.attackType, assist: d.assist,
+             shooter: d.shooter, bounce: d.bounce, path: d.path || [], note: d.note || '' }
+    formArea.classList.remove('shotcard')
     formArea.textContent = ''
     formArea.appendChild(Poc.el('h1', null, 'Goal #' + g.number))
 
-    if (g.kind === 'doel') {
-      // Vanuit de Backhand-app: alleen het doelschema.
-      formArea.appendChild(goalDiagram())
-      var derr = Poc.el('p', { class: 'err', role: 'alert' })
-      formArea.appendChild(derr)
-      var dact = Poc.el('div', { class: 'row' })
-      var dsave = Poc.el('button', { class: 'btn primary big', type: 'button' }, 'Opslaan')
-      var dlater = Poc.el('button', { class: 'btn secondary big', type: 'button' }, 'Later invullen')
-      dsave.addEventListener('click', function () {
-        if (form.corner === undefined) { derr.textContent = 'Tik eerst op een vak van het doel. Of kies Later invullen.'; return }
-        finish(g.id, 'saved')
-      })
-      dlater.addEventListener('click', function () { finish(g.id, 'later') })
-      dact.appendChild(dsave)
-      dact.appendChild(dlater)
-      formArea.appendChild(dact)
-      return
-    }
+    if (g.kind === 'doel') return buildShotCard(g)
 
     formArea.appendChild(Poc.el('h2', null, 'Schotpositie'))
     formArea.appendChild(optionGroup(POSITIONS, 'position', 'g5'))
@@ -190,9 +316,23 @@
     formArea.appendChild(actions)
   }
 
+  // Houdt hoogstens max punten over (gelijkmatig), zodat het bericht klein blijft.
+  function thin(list, max) {
+    if (list.length <= max) return list
+    var out = []
+    for (var i = 0; i < max; i++) out.push(list[Math.round((i * (list.length - 1)) / (max - 1))])
+    return out
+  }
+
   function finish(id, status) {
     var data = {}
     ;['position', 'corner', 'attackType', 'assist'].forEach(function (k) { if (form[k] !== undefined) data[k] = form[k] })
+    if (goals[id] && goals[id].kind === 'doel') {
+      data.shooter = form.shooter || null
+      data.bounce = form.bounce || null
+      data.path = form.path && form.path.length > 1 ? thin(form.path, 300) : null
+      data.note = (form.note || '').trim()
+    }
     submits[id] = { status: status, data: data }
     Poc.saveJson(SUBMIT_KEY, submits)
     link.send({ t: 'submit', id: id, status: status, data: data })

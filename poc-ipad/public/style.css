@@ -35,3 +35,11 @@ a { color: #9cc9ff; }
 .pad { grid-template-columns: repeat(3, 90px); margin-top: 10px; }
 .pad .btn { min-width: 0; }
 input[readonly] { cursor: default; }
+.goalwrap { max-width: 640px; }
+.goal { display: grid; grid-template-columns: repeat(3, 1fr); border: 10px solid #e8eef3; border-bottom: 0; background: repeating-linear-gradient(45deg, #17242f 0 10px, #1c2b38 10px 20px); aspect-ratio: 3 / 2; }
+.goal .cell { border: 1px solid #4b6478; background: transparent; color: transparent; cursor: pointer; min-height: 72px; display: flex; align-items: center; justify-content: center; }
+.goal .cell .dot { font-size: 0; }
+.goal .cell[aria-pressed="true"] { background: rgba(46, 123, 214, .55); }
+.goal .cell[aria-pressed="true"] .dot { font-size: 56px; color: #fff; }
+.goalhint { margin: 8px 0 0; font-size: 18px; }
+.btn.big { min-height: 80px; font-size: 26px; padding: 12px 32px; }

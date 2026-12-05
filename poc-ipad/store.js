@@ -27,6 +27,7 @@ export function openStore(dir) {
         id: e.id,
         number: e.number,
         createdAt: e.createdAt,
+        kind: e.kind, // 'doel' = alleen het doelschema (vanuit de Backhand-app), anders het hele formulier
         status: 'pending',
         details: null,
         updatedAt: e.createdAt,
@@ -69,8 +70,8 @@ export function openStore(dir) {
     file,
     all: () => [...goals.values()].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)),
     get: (id) => goals.get(id),
-    addGoal(id, number, createdAt) {
-      return commit({ type: 'goal', id, number, createdAt })
+    addGoal(id, number, createdAt, kind) {
+      return commit({ type: 'goal', id, number, createdAt, ...(kind ? { kind } : {}) })
     },
     setDetails(id, status, details, at) {
       return commit({ type: 'details', id, status, details, at })

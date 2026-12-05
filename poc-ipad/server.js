@@ -115,7 +115,8 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
         const number = Number(m.number)
         if (!Number.isInteger(number) || number < 1 || number > 99) return send(ws, { t: 'nack', id: m.id })
         const ts = Number.isFinite(m.ts) && Math.abs(m.ts - Date.now()) < 7 * 24 * 3600e3 ? m.ts : Date.now()
-        const isNew = store.addGoal(m.id, number, ts)
+        const kind = m.kind === 'doel' ? 'doel' : undefined
+        const isNew = store.addGoal(m.id, number, ts, kind)
         send(ws, { t: 'ack', id: m.id })
         if (isNew) broadcast({ t: 'goal', goal: store.get(m.id) })
       } else if (m.t === 'submit' && ws.role === 'ipad') {

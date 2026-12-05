@@ -82,17 +82,57 @@
     return wrap
   }
 
+  // Het doel als 3x3-vlak, gezien vanuit de schutter (links = links van de schutter). Zelfde volgorde als in de Backhand-app.
+  function goalDiagram() {
+    var wrap = Poc.el('div', { class: 'goalwrap' })
+    var frame = Poc.el('div', { class: 'goal', role: 'group', 'aria-label': 'Hoek in het doel, gezien vanuit de schutter' })
+    CORNERS.forEach(function (name, i) {
+      var b = Poc.el('button', { class: 'cell', type: 'button', 'aria-label': name, 'aria-pressed': String(form.corner === i) })
+      b.appendChild(Poc.el('span', { class: 'dot', 'aria-hidden': 'true' }, '●'))
+      b.addEventListener('click', function () {
+        form.corner = i
+        Array.prototype.forEach.call(frame.children, function (c) { c.setAttribute('aria-pressed', 'false') })
+        b.setAttribute('aria-pressed', 'true')
+        var hint = wrap.querySelector('.goalhint')
+        if (hint) hint.textContent = 'Gekozen: ' + name.toLowerCase()
+      })
+      frame.appendChild(b)
+    })
+    wrap.appendChild(frame)
+    wrap.appendChild(Poc.el('p', { class: 'goalhint muted' }, form.corner !== undefined ? 'Gekozen: ' + CORNERS[form.corner].toLowerCase() : 'Tik waar de bal het doel in ging (gezien vanuit de schutter)'))
+    return wrap
+  }
+
   function buildForm(g) {
     var d = effData(g) || {}
     form = { position: d.position, corner: d.corner, attackType: d.attackType, assist: d.assist }
     formArea.textContent = ''
     formArea.appendChild(Poc.el('h1', null, 'Goal #' + g.number))
 
+    if (g.kind === 'doel') {
+      // Vanuit de Backhand-app: alleen het doelschema.
+      formArea.appendChild(goalDiagram())
+      var derr = Poc.el('p', { class: 'err', role: 'alert' })
+      formArea.appendChild(derr)
+      var dact = Poc.el('div', { class: 'row' })
+      var dsave = Poc.el('button', { class: 'btn primary big', type: 'button' }, 'Opslaan')
+      var dlater = Poc.el('button', { class: 'btn secondary big', type: 'button' }, 'Later invullen')
+      dsave.addEventListener('click', function () {
+        if (form.corner === undefined) { derr.textContent = 'Tik eerst op een vak van het doel. Of kies Later invullen.'; return }
+        finish(g.id, 'saved')
+      })
+      dlater.addEventListener('click', function () { finish(g.id, 'later') })
+      dact.appendChild(dsave)
+      dact.appendChild(dlater)
+      formArea.appendChild(dact)
+      return
+    }
+
     formArea.appendChild(Poc.el('h2', null, 'Schotpositie'))
     formArea.appendChild(optionGroup(POSITIONS, 'position', 'g5'))
 
     formArea.appendChild(Poc.el('h2', null, 'Hoek in het doel'))
-    formArea.appendChild(optionGroup(CORNERS.map(function (c, i) { return [i, c] }), 'corner', 'g3'))
+    formArea.appendChild(goalDiagram())
 
     formArea.appendChild(Poc.el('h2', null, 'Type aanval'))
     formArea.appendChild(optionGroup(ATTACKS, 'attackType', 'g5'))

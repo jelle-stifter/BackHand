@@ -42,3 +42,11 @@ Draai `.\install-pi.ps1` opnieuw na elke `.\setup-cert.ps1` (er komt dan een nie
 - `node test.mjs` (of `npm test`) draait de server met een tijdelijk testcertificaat (vereist `openssl`, ook die van Git werkt).
 - Typen aanval en posities staan als lijsten bovenaan `public/ipad.js` en `server.js` (`ATTACK_TYPES`/`POSITIONS`): pas ze samen aan.
 - `POC_TEST_HTTP=1` zet de server op gewone http: alleen voor geautomatiseerde tests.
+
+## Koppeling met de Backhand-app (doelschema bij een doelpunt)
+
+De app (live-scherm) meldt een doelpunt van het eigen team aan deze server (`kind: 'doel'`). Het tweede scherm toont
+dan alleen het doelschema; Opslaan stuurt het vak terug en de app zet het in de actie (`goalCell`).
+Open de app op de laptop via `http://localhost:5173` (`npm run dev`) of via `app\Start Backhand.bat` (localhost).
+Het knopje "Tweede scherm: ..." op het live-scherm toont de verbinding; tik erop om de koppeling uit/aan te zetten.
+Start eerst `start-laptop.bat` (server) en daarna het Pi-icoon.

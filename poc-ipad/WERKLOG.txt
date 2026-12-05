@@ -23,3 +23,7 @@
 - Testgoals zijn bewaard als data/goals-test-*.bak; server draait met lege lijst.
 - Niet getest: de kabel-only situatie met wifi uit op beide toestellen (de Pi had wifi aan), Safari/iPad,
   klikken met een echte muis op de Pi (alleen via de laptop-browser en schermafdrukken gecontroleerd).
+
+5 DECEMBER 2026 (3) - Koppeling met de echte app
+- Server/store: goal heeft optioneel veld kind ('doel'); ipad.js toont dan alleen het doelschema (groot, met Opslaan /
+  Later invullen). Het volledige formulier gebruikt hetzelfde doelschema. Zie ook het hoofd-WERKLOG.txt.

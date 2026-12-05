@@ -492,3 +492,7 @@ UPDATE 5 DECEMBER 2026 (8) - Schotbeeld na een stop teruggedraaid; naam van de s
   Standaardnamen ("Speler 9", bij tegenstanders die alleen met nummer zijn toegevoegd) of lege namen worden niet getoond.
 - Bestanden: secondScreen.ts (shownName, name in bericht), FlowSheet.tsx, poc-ipad: server.js (naam gecontroleerd), store.js, public/ipad.js, tests.
 - Getest: tsc, unit tests, build, poc-test 42/42. Niet getest: op de echte iPad/Pi.
+
+
+UPDATE 5 DECEMBER 2026 (9) - Spelerslijst HVM op BackHand-Test
+- HVM-spelers.txt en HVM-spelers-import.txt (voornamen, rugnummer, positie) staan nu ook in BackHand-Test (en in de Mac-zip). Beide repos zijn publiek; de lijst stond al in de BackHand-repo.

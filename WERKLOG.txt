@@ -446,3 +446,8 @@ UPDATE 5 DECEMBER 2026 (4) - Wensen van Robin: schotbeelden per speler over elka
   scherm); schotbeeld over meerdere wedstrijden voor een tegenstander-speler (nu per wedstrijd, of per speler op de
   spelerspagina als die speler in de app staat); het tweede scherm kan niet per soort schot uitgezet worden (veel
   invoer als alles aan staat). Tegenstander-doelpunten krijgen alleen de schotkaart als het rugnummer is ingevuld.
+
+
+UPDATE 5 DECEMBER 2026 (5) - Gecommit en gepusht
+- Schotbeelden en tweede scherm bij elk schot: BackHand (branch poc-ipad) en BackHand-Test (main, nieuwe build) bijgewerkt.
+- Kaart/stick (E:/F:) nog niet bijgewerkt; poc-ipad nog niet in main.

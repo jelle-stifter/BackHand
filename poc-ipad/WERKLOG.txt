@@ -6,3 +6,20 @@
 - Buiten poc-ipad alleen .gitignore aangepast (certs, data, *.pem, *.key, rootCA*).
 - Bewust niet in het hoofd-WERKLOG.txt gezet (opdracht: niets buiten poc-ipad wijzigen).
 - Open: nog niet getest met mkcert, de echte Pi, Safari/iPad en Windows Firewall.
+
+5 DECEMBER 2026 (2) - Installatie en Pi
+- mkcert geinstalleerd (winget), mkcert -install gedaan (certificaat in Windows-opslag),
+  certificaat gemaakt (laptopjelle.local, localhost, 127.0.0.1, ::1, 169.254.175.0),
+  firewallregel "poc-ipad 8443" (alle profielen) bestaat.
+- SSH-sleutel naar de Pi (jelle@backhandpi.local) door Jelle zelf geinstalleerd. rootCA.pem staat op de Pi (~/rootCA.pem).
+- Pi: Chromium bleef op "Loading..." hangen. Oorzaak gevonden met net-log: cookie-opslag wacht op de
+  sleutelhanger. Oplossing: --password-store=basic. Zonder sudo geen libnss3-tools, dus certificaat wordt
+  vertrouwd via --ignore-certificate-errors-spki-list (hash van de publieke sleutel van server.pem).
+- Nieuw: pi/start-ipad.sh, install-pi.ps1 (zet script + bureaublad-icoon op de Pi en start het), start-laptop.bat.
+- ipad.js: cijfertoetsen voor het assist-rugnummer (de Pi heeft alleen een muis); notranslate-meta in de pagina's;
+  Pi start in --kiosk (schermvullend).
+- Getest: laptop-pagina -> Goal #23 verschijnt op het Pi-scherm; Opslaan toont "Opgeslagen" op de laptop;
+  Pi bereikt de laptop ook via de kabel (eth0, 169.254.x.x) met curl. 33 testscripttests slagen.
+- Testgoals zijn bewaard als data/goals-test-*.bak; server draait met lege lijst.
+- Niet getest: de kabel-only situatie met wifi uit op beide toestellen (de Pi had wifi aan), Safari/iPad,
+  klikken met een echte muis op de Pi (alleen via de laptop-browser en schermafdrukken gecontroleerd).

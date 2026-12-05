@@ -102,19 +102,33 @@
     var input = Poc.el('input', { type: 'number', inputmode: 'numeric', min: '1', max: '99', step: '1', 'aria-label': 'Rugnummer assist' })
     var none = Poc.el('button', { class: 'btn', type: 'button', 'aria-pressed': String(form.assist === 'none') }, 'Geen assist')
     if (typeof form.assist === 'number') input.value = String(form.assist)
-    input.addEventListener('input', function () {
-      var n = Number(input.value)
-      form.assist = input.value !== '' && Math.floor(n) === n && n >= 1 && n <= 99 ? n : undefined
-      none.setAttribute('aria-pressed', 'false')
-    })
     none.addEventListener('click', function () {
       form.assist = 'none'
       input.value = ''
       none.setAttribute('aria-pressed', 'true')
     })
+    input.readOnly = true // invoer via de grote cijfertoetsen hieronder (werkt met muis en touch, geen toetsenbord nodig)
+    input.setAttribute('inputmode', 'none')
+    function setAssist(text) {
+      input.value = text
+      var n = Number(text)
+      form.assist = text !== '' && n >= 1 && n <= 99 ? n : undefined
+      none.setAttribute('aria-pressed', 'false')
+    }
     row.appendChild(input)
     row.appendChild(none)
     formArea.appendChild(row)
+    var pad = Poc.el('div', { class: 'grid pad' })
+    ;['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Wis', '0', '⌫'].forEach(function (k) {
+      var kb = Poc.el('button', { class: 'btn', type: 'button', 'aria-label': k === 'Wis' ? 'Wis alles' : k === '⌫' ? 'Een cijfer terug' : 'Cijfer ' + k }, k)
+      kb.addEventListener('click', function () {
+        if (k === 'Wis') setAssist('')
+        else if (k === '⌫') setAssist(input.value.slice(0, -1))
+        else if (input.value.length < 2) setAssist(input.value + k)
+      })
+      pad.appendChild(kb)
+    })
+    formArea.appendChild(pad)
 
     var err = Poc.el('p', { class: 'err', role: 'alert' })
     formArea.appendChild(err)

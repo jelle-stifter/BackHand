@@ -16,7 +16,8 @@ const keyFile = path.join(tmp, 'test-key.pem')
 const dataDir = path.join(tmp, 'data')
 const PORT = 18443
 
-const gen = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-keyout', keyFile, '-out', certFile, '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { encoding: 'utf8' })
+const opensslBin = spawnSync('openssl', ['version']).status === 0 ? 'openssl' : 'C:/Program Files/Git/usr/bin/openssl.exe'
+const gen = spawnSync(opensslBin, ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-keyout', keyFile, '-out', certFile, '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { encoding: 'utf8' })
 if (gen.status !== 0) { console.error('openssl nodig voor de test:', gen.stderr); process.exit(2) }
 const ca = fs.readFileSync(certFile)
 

@@ -27,6 +27,7 @@ interface Outgoing {
   ts: number
   shooter?: P
   label?: string
+  name?: string
 }
 /** Wat het tweede scherm terugstuurt. null = leeggemaakt, ontbrekend = niet aangeraakt. */
 interface Details {
@@ -84,7 +85,7 @@ function setStatus(s: SecondScreenStatus) {
 
 function sendOutbox() {
   if (!ws || ws.readyState !== 1) return
-  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined, label: o.label }))
+  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined, label: o.label, name: o.name }))
 }
 function ack(id: string) {
   const next = outbox.filter((o) => o.id !== id)
@@ -249,14 +250,20 @@ export function setEnabled(on: boolean) {
 }
 
 /** Stuur een doelpunt van het eigen team naar het tweede scherm (alleen als de functie aan staat). */
-export function announceGoal(actionId: string, shirtNumber: number, shooter?: P, label?: string) {
+export function announceGoal(actionId: string, shirtNumber: number, shooter?: P, label?: string, name?: string) {
   if (!isEnabled()) return
   if (!outbox.some((o) => o.id === actionId)) {
-    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}), ...(label ? { label } : {}) })
+    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}), ...(label ? { label } : {}), ...(name ? { name } : {}) })
     outbox = outbox.slice(-50)
     write(KEY_OUT, outbox)
   }
   sendOutbox()
+}
+
+/** De naam van een speler voor op het tweede scherm; leeg als er alleen een standaardnaam ("Speler 9") of niets staat. */
+const shownName = (name?: string) => {
+  const n = (name ?? '').trim()
+  return n && !/^speler\s*\d+$/i.test(n) ? n.slice(0, 40) : undefined
 }
 
 /** Acties met een schot: doelpunt, gestopt, naast, 7m. Een Save of Block hoort bij de schutter van de tegenstander. */
@@ -270,8 +277,8 @@ export function secondScreenShot(
   d: { type: string; teamId: string; playerId: string; shooterId?: string; position?: PositionCode },
   saved: { x?: number; y?: number },
   ownTeamId: string,
-  players: { id: string; number: number; teamId: string }[],
-): { number: number; label: string; shooter?: P } | null {
+  players: { id: string; number: number; teamId: string; name?: string }[],
+): { number: number; label: string; name?: string; shooter?: P } | null {
   if (!secondScreenType(d.type)) return null
   const stop = d.type === 'save' || d.type === 'block'
   const who = players.find((p) => p.id === (stop ? d.shooterId : d.playerId))
@@ -284,5 +291,5 @@ export function secondScreenShot(
         ? POSITION_POINT[d.position]
         : undefined
       : { x: saved.x, y: saved.y }
-  return { number: who.number, label, ...(shooter ? { shooter } : {}) }
+  return { number: who.number, label, ...(shownName(who.name) ? { name: shownName(who.name) } : {}), ...(shooter ? { shooter } : {}) }
 }

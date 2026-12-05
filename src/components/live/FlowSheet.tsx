@@ -221,7 +221,7 @@ export default function FlowSheet({
         const saved = await repo.logAction({ ...d, clockMs })
         // Elk schot (doelpunt, gestopt, naast, 7m; ook van de tegenstander): het tweede scherm (Pi/iPad) toont de schotkaart.
         const shot = secondScreenShot(d, saved, ownId, players)
-        if (shot) announceGoal(saved.id, shot.number, shot.shooter, shot.label)
+        if (shot) announceGoal(saved.id, shot.number, shot.shooter, shot.label, shot.name)
       }
       // The keeper you pick is the keeper on court from now on.
       if (a.keeper && a.keeper !== TODO_ANSWER) await repo.setActiveGoalkeeper(match.id, ownSide(match), a.keeper)

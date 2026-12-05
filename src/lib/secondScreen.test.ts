@@ -83,6 +83,17 @@ describe('tweede scherm: schotkaart terug in de actie', () => {
     expect(secondScreenShot({ type: 'penalty_saved', teamId: 'EHV', playerId: 'e9' }, {}, 'HVM', players)?.label).toBe('7m gestopt (tegen)')
   })
 
+  it('geeft de naam van de speler mee, behalve een standaardnaam of lege naam', () => {
+    const named = [
+      { id: 'a', number: 7, teamId: 'HVM', name: 'Sem Bakker' },
+      { id: 'b', number: 9, teamId: 'EHV', name: 'Speler 9' },
+      { id: 'c', number: 4, teamId: 'EHV', name: '  ' },
+    ]
+    expect(secondScreenShot({ type: 'goal', teamId: 'HVM', playerId: 'a' }, {}, 'HVM', named)?.name).toBe('Sem Bakker')
+    expect(secondScreenShot({ type: 'goal', teamId: 'EHV', playerId: 'b' }, {}, 'HVM', named)?.name).toBeUndefined()
+    expect(secondScreenShot({ type: 'goal', teamId: 'EHV', playerId: 'c' }, {}, 'HVM', named)?.name).toBeUndefined()
+  })
+
   it('zonder bekende schutter, of zonder schot, geen bericht', () => {
     expect(secondScreenShot({ type: 'save', teamId: 'HVM', playerId: 'hk' }, {}, 'HVM', players)).toBeNull()
     expect(secondScreenShot({ type: 'goal', teamId: 'HVM', playerId: '' }, {}, 'HVM', players)).toBeNull()

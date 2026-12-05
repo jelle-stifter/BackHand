@@ -459,3 +459,36 @@ UPDATE 5 DECEMBER 2026 (6) - Klantversie: BackHand-Test bevat nu ook het tweede 
 - poc-ipad/setup-cert.ps1: certificaat nu voor ALLE IPv4-adressen van de pc (wifi en ethernet), niet alleen ethernet.
 - Getest: setup-klant.ps1 in een kopie (certificaat gemaakt, server start met dat certificaat). Niet getest: schone pc zonder
   Node/mkcert (winget), iPad/Safari, firewall zonder beheerder (script waarschuwt).
+
+
+UPDATE 5 DECEMBER 2026 (7) - Stop: meteen het schotbeeld invullen in de app
+- Wat: na een Stop (keeper, schutter, positie ingevuld) opent direct het venster "Schotbeeld van de stop": baltraject tekenen,
+  stuit tikken en het vak in het doel (3x3) kiezen, met Opslaan of Overslaan. De schietpositie staat als stip (uit de positiekeuze);
+  een getekend baltraject begint bij de schutter. Opgeslagen als goalCell/bounce/path in de Stop-actie (x/y bewust niet: ander vlak).
+  Zichtbaar in de Schotbeelden (rood) in het rapport en op de spelerspagina.
+- Bestanden: src/components/live/StopShotCard.tsx (nieuw), FlowSheet.tsx (venster na opslaan, melding wacht tot dat klaar is).
+- Getest: tsc, 340 unit tests, build; in de browser: stop registreren, venster verschijnt, vak + stuit opgeslagen in de actie.
+- Niet getest: tekenen met een vinger op een tablet; Block en 7m-stop hebben dit venster niet (alleen Stop). Er is geen unit test voor het venster.
+- Open: app\site bijgewerkt maar NIET gecommit/gepusht; BackHand-Test en kaart/stick niet bijgewerkt. Het tweede scherm krijgt bij een stop ook nog steeds het formulier (dubbel invullen kan; wat het laatst wordt opgeslagen telt per onderdeel).
+
+
+UPDATE 5 DECEMBER 2026 (7) - rootCA.pem naar Robin gemaild
+- Wat: het openbare mkcert-certificaat (rootCA.pem, geen sleutel) is per mail naar Robin gestuurd, met uitleg om het op iPad
+  of Samsung-tablet te installeren. Waarom: tweede scherm op een tablet via https://<ip-van-de-laptop>:8443/ipad.
+- Advies gegeven: Samsung makkelijker voor het certificaat (USB-kopie), iPad betrouwbaarder voor een kabel zonder router
+  (169.254-adres). Bij nieuw IP: setup-cert.ps1 opnieuw + server herstarten.
+- Niet getest: iPad/Samsung met dit certificaat; kabelverbinding zonder router.
+
+
+UPDATE 5 DECEMBER 2026 (8) - Certificaat opnieuw gemaild als .crt
+- Wat: iPad kon rootCA.pem niet als profiel installeren (iOS herkent .pem niet goed). Zelfde certificaat opnieuw naar Robin
+  gestuurd als rootCA.crt. Niet getest of de .crt wel installeert.
+- Plan B als dit ook faalt: certificaat via de server aanbieden op een http-poort (zonder certificaat), of .mobileconfig maken.
+
+
+UPDATE 5 DECEMBER 2026 (8) - Schotbeeld na een stop teruggedraaid; naam van de speler op het tweede scherm
+- Het venster "Schotbeeld van de stop" in de app (blok 7) is WEER VERWIJDERD op verzoek van Jelle (StopShotCard.tsx weg, FlowSheet.tsx terug).
+- Nieuw: staat er een echte naam bij een speler, dan staat die op het tweede scherm in de kop en in de lijsten (bv. "Goal #7 Sem Bakker").
+  Standaardnamen ("Speler 9", bij tegenstanders die alleen met nummer zijn toegevoegd) of lege namen worden niet getoond.
+- Bestanden: secondScreen.ts (shownName, name in bericht), FlowSheet.tsx, poc-ipad: server.js (naam gecontroleerd), store.js, public/ipad.js, tests.
+- Getest: tsc, unit tests, build, poc-test 42/42. Niet getest: op de echte iPad/Pi.

@@ -146,6 +146,27 @@ describe('penalty against our team', () => {
   })
 })
 
+describe('third 2 minutes = red card', () => {
+  const spec: FlowSpec = { kind: 'card', type: 'suspension' }
+  const answers = { team: 'own', person: 'p:p7' }
+  it('the 1st and 2nd suspension are only 2 minutes', () => {
+    for (const n of [0, 1])
+      expect(buildActions(spec, answers, { ...ctx, suspensionsOf: () => n }).map((d) => d.type)).toEqual(['suspension'])
+  })
+  it('the 3rd suspension also logs a red card for that player (undo removes both)', () => {
+    const out = buildActions(spec, answers, { ...ctx, suspensionsOf: () => 2 })
+    expect(out.map((d) => d.type)).toEqual(['suspension', 'red_card'])
+    expect(out[1]).toMatchObject({ teamId: 'HVM', playerId: 'p7', groupId: 'g1' })
+  })
+  it('no extra red card for a 4th, for staff or for other cards', () => {
+    expect(buildActions(spec, answers, { ...ctx, suspensionsOf: () => 3 })).toHaveLength(1)
+    expect(buildActions(spec, { team: 'own', person: 's:s1' }, { ...ctx, suspensionsOf: () => 2 })).toHaveLength(1)
+    expect(
+      buildActions({ kind: 'card', type: 'yellow_card' }, answers, { ...ctx, suspensionsOf: () => 2 }),
+    ).toHaveLength(1)
+  })
+})
+
 describe('block', () => {
   it('own block: who blocked, who shot, position', () => {
     const spec: FlowSpec = { kind: 'block', side: 'own' }

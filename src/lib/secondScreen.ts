@@ -1,0 +1,252 @@
+import { db } from '../db/schema'
+import { repo } from '../db/repo'
+
+/**
+ * Tweede scherm (Pi / iPad): bij een doelpunt van het eigen team stuurt de app een bericht naar de
+ * proefserver op de laptop (poc-ipad, https/wss, zonder internet). Op het tweede scherm verschijnt het
+ * schotkaart zoals in het rapport (schietpositie, stuit, baltraject, doelvak, notitie); wat daar wordt ingevuld komt
+ * terug en wordt in de actie opgeslagen (x/y, bounce, path, goalCell, note).
+ * De verbinding staat alleen open zolang het live-scherm open is. Berichten die nog niet zijn bevestigd
+ * blijven bewaard en worden opnieuw verstuurd, de server filtert dubbelen op id.
+ */
+export type SecondScreenStatus = 'uit' | 'verbinden' | 'verbonden' | 'geen verbinding'
+
+const KEY_ON = 'backhand.secondScreen.on'
+const KEY_OUT = 'backhand.secondScreen.outbox'
+const KEY_URL = 'backhand.secondScreen.url'
+const DEFAULT_URL = 'wss://localhost:8443/ws?role=laptop'
+
+type P = { x: number; y: number }
+interface Outgoing {
+  id: string
+  number: number
+  ts: number
+  shooter?: P
+}
+/** Wat het tweede scherm terugstuurt. null = leeggemaakt, ontbrekend = niet aangeraakt. */
+interface Details {
+  corner?: number
+  shooter?: P | null
+  bounce?: P | null
+  path?: P[] | null
+  note?: string
+}
+interface ServerGoal {
+  id: string
+  kind?: string
+  status: string
+  details?: Details | null
+}
+
+const read = <T>(key: string, fallback: T): T => {
+  try {
+    const v = localStorage.getItem(key)
+    return v ? (JSON.parse(v) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+const write = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* geen opslag beschikbaar: dan alleen in het geheugen */
+  }
+}
+
+let ws: WebSocket | null = null
+let status: SecondScreenStatus = 'uit'
+let running = 0 // aantal schermen dat de verbinding nodig heeft
+let timer: ReturnType<typeof setTimeout> | undefined
+let beat: ReturnType<typeof setInterval> | undefined
+let lastRx = 0
+let fails = 0
+let outbox: Outgoing[] = read<Outgoing[]>(KEY_OUT, [])
+const listeners = new Set<() => void>()
+
+export const isEnabled = () => read<string>(KEY_ON, 'aan') !== 'uit'
+export const getStatus = () => status
+export const subscribe = (fn: () => void) => {
+  listeners.add(fn)
+  return () => void listeners.delete(fn)
+}
+
+function setStatus(s: SecondScreenStatus) {
+  if (status === s) return
+  status = s
+  listeners.forEach((f) => f())
+}
+
+function sendOutbox() {
+  if (!ws || ws.readyState !== 1) return
+  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined }))
+}
+function ack(id: string) {
+  const next = outbox.filter((o) => o.id !== id)
+  if (next.length !== outbox.length) {
+    outbox = next
+    write(KEY_OUT, outbox)
+  }
+}
+
+const okPoint = (p: unknown): p is P =>
+  !!p && typeof (p as P).x === 'number' && typeof (p as P).y === 'number' &&
+  Number.isFinite((p as P).x) && Number.isFinite((p as P).y) &&
+  (p as P).x >= 0 && (p as P).x <= 1 && (p as P).y >= 0 && (p as P).y <= 1
+const samePoint = (a?: P | null, b?: P | null) =>
+  a && b ? Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 : !a && !b
+const samePath = (a?: P[], b?: P[]) =>
+  (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((p, i) => samePoint(p, (b as P[])[i]))
+
+/**
+ * Zet wat op het tweede scherm is ingevuld in de actie (ook bij "Later invullen": wat al is ingevuld blijft staan).
+ * Net als Bewerk in het rapport. Alleen wat verschilt wordt weggeschreven, dus herhalen kan geen kwaad.
+ */
+export async function applyDetails(g: ServerGoal) {
+  if (g.kind !== 'doel' || (g.status !== 'saved' && g.status !== 'later') || !g.details) return
+  const d = g.details
+  const action = await db.actions.get(g.id)
+  if (!action) return
+  const patch: Parameters<typeof repo.updateAction>[1] = {}
+  if (typeof d.corner === 'number' && Number.isInteger(d.corner) && d.corner >= 0 && d.corner <= 8 && action.goalCell !== d.corner) {
+    patch.goalCell = d.corner
+  }
+  const here: P | null = typeof action.x === 'number' && typeof action.y === 'number' ? { x: action.x, y: action.y } : null
+  if (okPoint(d.shooter) && !samePoint(here, d.shooter)) {
+    patch.x = d.shooter.x
+    patch.y = d.shooter.y
+  } else if (d.shooter === null && here) {
+    patch.x = undefined
+    patch.y = undefined
+  }
+  if (okPoint(d.bounce) && !samePoint(action.bounce, d.bounce)) patch.bounce = d.bounce
+  else if (d.bounce === null && action.bounce) patch.bounce = undefined
+  if (Array.isArray(d.path) && d.path.length > 1 && d.path.every(okPoint) && !samePath(action.path, d.path)) patch.path = d.path
+  else if (d.path === null && (action.path?.length ?? 0) > 0) patch.path = undefined
+  if (typeof d.note === 'string') {
+    const note = d.note.trim().slice(0, 500)
+    if (note && note !== action.note) patch.note = note
+    else if (!note && action.note) patch.note = undefined
+  }
+  if (Object.keys(patch).length > 0) await repo.updateAction(g.id, patch)
+}
+
+function onMessage(raw: string) {
+  lastRx = Date.now()
+  let m: { t: string; id?: string; goals?: ServerGoal[]; goal?: ServerGoal }
+  try {
+    m = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (m.t === 'hello' && m.goals) {
+    for (const g of m.goals) {
+      ack(g.id) // de server kent dit doelpunt al
+      void applyDetails(g)
+    }
+    sendOutbox()
+  } else if ((m.t === 'goal' || m.t === 'update') && m.goal) {
+    ack(m.goal.id)
+    void applyDetails(m.goal)
+  } else if ((m.t === 'ack' || m.t === 'nack') && m.id) {
+    ack(m.id)
+  }
+}
+
+function drop() {
+  if (ws) {
+    ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null
+    try {
+      ws.close()
+    } catch {
+      /* al dicht */
+    }
+    ws = null
+  }
+  if (running > 0 && isEnabled()) {
+    setStatus('geen verbinding')
+    fails++
+    clearTimeout(timer)
+    timer = setTimeout(open, Math.min(1000 * (1 + fails), 10_000)) // niet te vaak proberen als de server uit staat
+  }
+}
+
+function open() {
+  clearTimeout(timer)
+  if (ws || running === 0 || !isEnabled()) return
+  setStatus('verbinden')
+  let sock: WebSocket
+  try {
+    sock = new WebSocket(read<string>(KEY_URL, DEFAULT_URL))
+  } catch {
+    return drop()
+  }
+  ws = sock
+  sock.onopen = () => {
+    fails = 0
+    lastRx = Date.now()
+    setStatus('verbonden')
+    sendOutbox()
+  }
+  sock.onmessage = (ev) => onMessage(String(ev.data))
+  sock.onclose = () => {
+    if (ws === sock) drop()
+  }
+  sock.onerror = () => {}
+}
+
+/** Open de verbinding zolang een scherm hem nodig heeft. Geeft een functie terug om te stoppen. */
+export function start(): () => void {
+  running++
+  if (running === 1) {
+    beat = setInterval(() => {
+      if (!ws || ws.readyState !== 1) return
+      if (Date.now() - lastRx > 8000) return drop() // niets gehoord: verbinding is dood
+      ws.send('{"t":"ping"}')
+    }, 3000)
+  }
+  if (!isEnabled()) setStatus('uit')
+  else open()
+  return () => {
+    running = Math.max(0, running - 1)
+    if (running === 0) {
+      clearInterval(beat)
+      clearTimeout(timer)
+      if (ws) {
+        ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null
+        ws.close()
+        ws = null
+      }
+      setStatus('uit')
+    }
+  }
+}
+
+export function setEnabled(on: boolean) {
+  write(KEY_ON, on ? 'aan' : 'uit')
+  if (!on) {
+    clearTimeout(timer)
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null
+      ws.close()
+      ws = null
+    }
+    setStatus('uit')
+  } else if (running > 0) {
+    fails = 0
+    open()
+  }
+}
+
+/** Stuur een doelpunt van het eigen team naar het tweede scherm (alleen als de functie aan staat). */
+export function announceGoal(actionId: string, shirtNumber: number, shooter?: P) {
+  if (!isEnabled()) return
+  if (!outbox.some((o) => o.id === actionId)) {
+    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}) })
+    outbox = outbox.slice(-50)
+    write(KEY_OUT, outbox)
+  }
+  sendOutbox()
+}
+
+export const secondScreenType = (type: string) => type === 'goal' || type === 'penalty_goal'

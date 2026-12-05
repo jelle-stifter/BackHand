@@ -143,3 +143,59 @@ describe('withPeriodEnd', () => {
     expect(withPeriodEnd([500], 2, 900)).toEqual([500, 900])
   })
 })
+
+import { clockForRemaining, parseCountdown } from './clock'
+
+describe('clock set by hand', () => {
+  it('converts the remaining countdown into the game clock of this half', () => {
+    expect(clockForRemaining(HALF_MS, 1)).toBe(0)
+    expect(clockForRemaining(20 * 60_000, 1)).toBe(10 * 60_000)
+    expect(clockForRemaining(20 * 60_000, 2)).toBe(periodStartMs(2) + 10 * 60_000)
+    expect(clockForRemaining(0, 1)).toBe(HALF_MS)
+    expect(clockForRemaining(99 * 60_000, 1)).toBe(0) // cut off at 30:00
+    expect(clockForRemaining(-5, 2)).toBe(periodStartMs(2) + HALF_MS)
+  })
+  it('parses minutes and seconds typed by hand', () => {
+    expect(parseCountdown('12', '30')).toBe(750_000)
+    expect(parseCountdown('30', '00')).toBe(HALF_MS)
+    expect(parseCountdown('5', '')).toBe(300_000)
+    expect(parseCountdown('30', '01')).toBeNull() // over 30:00
+    expect(parseCountdown('10', '75')).toBeNull()
+    expect(parseCountdown('abc', '10')).toBeNull()
+    expect(parseCountdown('', '10')).toBeNull()
+  })
+})
+
+describe('stacked 2-minute suspensions', () => {
+  const s = (id: string, player: string, at: number) => ({
+    id,
+    type: 'suspension' as const,
+    teamId: 't',
+    playerId: player,
+    period: 1,
+    matchClockMs: at,
+    createdAt: at,
+  })
+  it('2 x 2 minutes at once = one entry of 4 minutes', () => {
+    const list = activePenalties([s('a', 'p7', 6 * MIN), s('b', 'p7', 6 * MIN + 1)], 6 * MIN)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ count: 2, startMs: 6 * MIN, endMs: 10 * MIN, remainingMs: 4 * MIN })
+  })
+  it('a second one while still out is added to the end; one after coming back is separate', () => {
+    expect(activePenalties([s('a', 'p7', 6 * MIN), s('b', 'p7', 7 * MIN)], 7 * MIN)[0]).toMatchObject({
+      count: 2,
+      endMs: 10 * MIN,
+    })
+    const later = activePenalties([s('a', 'p7', 6 * MIN), s('b', 'p7', 9 * MIN)], 9 * MIN)
+    expect(later).toHaveLength(1) // the first one is over; only the new one runs
+    expect(later[0]).toMatchObject({ count: 1, startMs: 9 * MIN, endMs: 11 * MIN })
+  })
+  it('different players do not stack', () => {
+    const list = activePenalties([s('a', 'p7', 6 * MIN), s('b', 'p9', 6 * MIN)], 6 * MIN)
+    expect(list.map((p) => p.endMs)).toEqual([8 * MIN, 8 * MIN])
+  })
+  it('three at once = 6 minutes', () => {
+    const list = activePenalties([s('a', 'p7', 0), s('b', 'p7', 0), s('c', 'p7', 0)], 0)
+    expect(list[0]).toMatchObject({ count: 3, endMs: 6 * MIN })
+  })
+})

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import ActionEditor from '../ActionEditor'
-import { ACTION_META, SCORING_TYPES } from '../../lib/actions'
+import { ACTION_META, CARD_COLORS, SCORING_TYPES } from '../../lib/actions'
 import { byTime, missingFields, runningScores, TODO_LABEL } from '../../lib/history'
 import { ownTeamId } from '../../lib/ownTeam'
 import { formatClock } from '../../lib/time'
@@ -80,7 +80,16 @@ export default function LiveHistory({
                     >
                       {teamLabel(a.teamId)}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-bold">{labelOf(a.type)}</span>
+                    {CARD_COLORS[a.type] ? (
+                      <span
+                        className="min-w-0 flex-1 truncate rounded px-1.5 text-sm font-bold"
+                        style={{ background: CARD_COLORS[a.type]!.bg, color: CARD_COLORS[a.type]!.fg }}
+                      >
+                        {labelOf(a.type)}
+                      </span>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{labelOf(a.type)}</span>
+                    )}
                     {s && (
                       <span
                         className={`shrink-0 text-sm tabular-nums ${goal ? 'font-extrabold text-white' : 'text-white/50'}`}

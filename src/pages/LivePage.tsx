@@ -627,6 +627,7 @@ function LiveScreen({
             own={topScorerRows(actions, ownId)}
             players={players}
             colors={{ own: colors.own.main, opp: colors.opp.main }}
+            actions={actions}
           />
         </div>
 

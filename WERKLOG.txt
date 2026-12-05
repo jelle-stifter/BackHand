@@ -496,3 +496,12 @@ UPDATE 5 DECEMBER 2026 (8) - Schotbeeld na een stop teruggedraaid; naam van de s
 
 UPDATE 5 DECEMBER 2026 (9) - Spelerslijst HVM op BackHand-Test
 - HVM-spelers.txt en HVM-spelers-import.txt (voornamen, rugnummer, positie) staan nu ook in BackHand-Test (en in de Mac-zip). Beide repos zijn publiek; de lijst stond al in de BackHand-repo.
+
+
+UPDATE 5 DECEMBER 2026 (10) - Live scherm: tik op een speler bij de topscorers voor al zijn schotbeelden
+- Wat: in het tabelletje met topscorers (rechts op het live-scherm, tegenstander en eigen team) is elke speler nu een knop. Tik erop: venster met
+  alle schotbeelden van die speler (zwart = doelpunt, rood = gestopt of naast) en het doel met 3x3 vakken. Knoppen: Deze wedstrijd / Alle wedstrijden,
+  en soort schot (veld, penalty, break, SMU). Sluiten met de knop, Escape of naast het venster tikken.
+- Bestanden: src/components/live/PlayerShotsDialog.tsx (nieuw), LivePanels.tsx (rijen als knop), LivePage.tsx (actions meegeven).
+- Getest: tsc, 341 unit tests, build, in de browser (speler #9: 11 schoten, 7 goals). Niet getest: op een tablet met de vinger.
+- Let op: alleen spelers die in de topscorerlijst staan (minstens 1 doelpunt) zijn te kiezen; een speler zonder doelpunt staat er niet.

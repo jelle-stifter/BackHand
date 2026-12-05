@@ -4,6 +4,7 @@ import { ACTION_META, CARD_COLORS } from '../../lib/actions'
 import { playerFoulActions, type FoulCardRow, type ScorerRow } from '../../lib/live'
 import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
+import PlayerShotsDialog from './PlayerShotsDialog'
 import type { Action, Player, Team } from '../../types'
 
 function ScorerList({
@@ -11,11 +12,13 @@ function ScorerList({
   color,
   rows,
   players,
+  onSelect,
 }: {
   title: string
   color: string
   rows: ScorerRow[]
   players: Player[]
+  onSelect: (playerId: string) => void
 }) {
   return (
     <section aria-label={title}>
@@ -32,7 +35,13 @@ function ScorerList({
           {rows.map((r) => {
             const p = players.find((x) => x.id === r.playerId)
             return (
-              <li key={r.playerId} className="rounded-md bg-white/5 px-2 py-1.5 text-sm">
+              <li key={r.playerId}>
+               <button
+                type="button"
+                onClick={() => onSelect(r.playerId)}
+                aria-label={`Schotbeelden van #${p?.number ?? '?'} ${p?.name ?? ''}`}
+                className="block min-h-11 w-full rounded-md bg-white/5 px-2 py-1.5 text-left text-sm hover:bg-white/15 active:bg-white/20"
+               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate font-semibold">
                     #{p?.number ?? '?'} <span className="font-normal text-white/70">{p?.name}</span>
@@ -47,6 +56,7 @@ function ScorerList({
                 {r.topPosition && (
                   <div className="text-xs text-white/55">{r.topPosition}</div>
                 )}
+               </button>
               </li>
             )
           })}
@@ -62,19 +72,27 @@ export function ScorersPanel({
   own,
   players,
   colors,
+  actions,
 }: {
   opponent: ScorerRow[]
   own: ScorerRow[]
   players: Player[]
   colors: { own: string; opp: string }
+  /** De acties van deze wedstrijd, voor de schotbeelden van een speler. */
+  actions: Action[]
 }) {
+  const [selected, setSelected] = useState<string | null>(null)
   return (
     <aside
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl bg-black/25 p-3"
       aria-label="Topscorers"
     >
-      <ScorerList title="Tegenstander" color={colors.opp} rows={opponent} players={players} />
-      <ScorerList title="Eigen team" color={colors.own} rows={own} players={players} />
+      <ScorerList title="Tegenstander" color={colors.opp} rows={opponent} players={players} onSelect={setSelected} />
+      <ScorerList title="Eigen team" color={colors.own} rows={own} players={players} onSelect={setSelected} />
+      <p className="text-xs text-white/45">Tik op een speler voor de schotbeelden.</p>
+      {selected && (
+        <PlayerShotsDialog playerId={selected} players={players} actions={actions} onClose={() => setSelected(null)} />
+      )}
     </aside>
   )
 }

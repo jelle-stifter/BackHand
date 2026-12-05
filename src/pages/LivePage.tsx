@@ -6,12 +6,15 @@ import { useMatchClock } from '../hooks/useMatchClock'
 import { useMatchAccess, useMemberships } from '../hooks/useAccess'
 import { useDisplayName } from '../hooks/useDisplayName'
 import { useWakeLock } from '../hooks/useWakeLock'
+import { useSecondScreen } from '../hooks/useSecondScreen'
 import { liveLockedByOther } from '../lib/access'
 import { refreshMatch } from '../lib/sync'
 import {
   activePenalties,
   capGameMs,
+  clockForRemaining,
   countdownMs,
+  parseCountdown,
   halfEnded,
   withPeriodEnd,
   MAX_TIMEOUTS_PER_HALF,
@@ -192,6 +195,7 @@ function LiveScreen({
 }) {
   const [flow, setFlow] = useState<FlowSpec | null>(null)
   const [showPrep, setShowPrep] = useState(false)
+  const [editClock, setEditClock] = useState<{ min: string; sec: string; error: string } | null>(null)
   const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null)
 
   const clock = useMatchClock(
@@ -205,6 +209,9 @@ function LiveScreen({
 
   // Keep the screen on while scoring.
   useWakeLock(!match.finishedAt)
+
+  // Verbinding met het tweede scherm (Pi/iPad) voor het doelschema bij een doelpunt.
+  const second = useSecondScreen()
 
   // Tell others that I am scoring (advisory lock, refreshed while this screen is open).
   useEffect(() => {
@@ -301,6 +308,21 @@ function LiveScreen({
       // Going to the next half: the half that was playing is over (real time, for the report).
       ...(delta === 1 ? { periodEnds: withPeriodEnd(match.periodEnds, period, Date.now()) } : {}),
     })
+  }
+
+  /** Set the countdown of this half by hand (e.g. the hall clock says something else). */
+  async function saveClock() {
+    if (!editClock) return
+    const remaining = parseCountdown(editClock.min, editClock.sec)
+    if (remaining === null)
+      return setEditClock({ ...editClock, error: 'Vul een tijd in tussen 00:00 en 30:00.' })
+    const next = clockForRemaining(remaining, period)
+    const running = clock.running
+    clock.release()
+    // A running clock keeps running from the new value.
+    await repo.updateMatch(match.id, { clockMs: next, clockStartedAt: running ? Date.now() : undefined })
+    setEditClock(null)
+    flash(`Klok gezet op ${formatClock(remaining)}`)
   }
 
   async function undo() {
@@ -562,17 +584,36 @@ function LiveScreen({
               Voorbereiding
             </button>
           )}
+          <button
+            type="button"
+            onClick={second.toggle}
+            className="min-h-11 rounded-xl border border-white/25 px-3 text-sm font-semibold hover:bg-white/10"
+            title="Tweede scherm (Pi/iPad) toont het doelschema bij een doelpunt. Tik om aan of uit te zetten."
+          >
+            Tweede scherm: {second.status === 'verbonden' ? '● verbonden' : second.status === 'uit' ? 'uit' : second.status === 'verbinden' ? 'verbinden…' : '✖ niet verbonden'}
+          </button>
         </div>
 
         {/* Right: the opponent, same layout as the left side */}
         <div className="flex min-h-0 flex-col gap-3">
-          <div
-            className="flex h-[88px] shrink-0 items-center justify-center rounded-2xl bg-black/30 px-3 text-5xl font-bold tabular-nums sm:text-6xl"
-            aria-label="Wedstrijdklok"
-            role="timer"
+          <button
+            type="button"
+            disabled={finished}
+            onClick={() => {
+              const left = Math.round(countdownMs(clock.get(), period) / 1000)
+              setEditClock({ min: String(Math.floor(left / 60)), sec: String(left % 60).padStart(2, '0'), error: '' })
+            }}
+            className="relative flex h-[88px] w-full shrink-0 items-center justify-center rounded-2xl bg-black/30 px-3 text-5xl font-bold tabular-nums hover:bg-black/40 disabled:opacity-60 sm:text-6xl"
+            aria-label={`Wedstrijdklok ${formatClock(countdownMs(clock.ms, period))}, tik om aan te passen`}
+            title="Tik om de klok aan te passen"
           >
             {formatClock(countdownMs(clock.ms, period))}
-          </div>
+            {!finished && (
+              <span aria-hidden className="absolute right-3 top-2 text-base font-normal text-white/40">
+                ✎
+              </span>
+            )}
+          </button>
           {sideHeader(rightSide)}
           <div className={`flex min-h-0 flex-1 flex-col ${buttonsLocked ? 'pointer-events-none opacity-60' : ''}`}>
             {sideButtons(false, BUTTON_GREY)}
@@ -653,6 +694,65 @@ function LiveScreen({
         {toast?.text}
       </div>
 
+      {editClock && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Klok aanpassen"
+        >
+          <form
+            className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void saveClock()
+            }}
+          >
+            <h2 className="mb-1 text-xl font-bold">Klok aanpassen</h2>
+            <p className="mb-3 text-sm text-white/60">
+              Zet de tijd die nog over is in deze helft ({periodLabel(periods, period)}).
+              {clock.running ? ' De klok loopt daarna gewoon door.' : ''}
+            </p>
+            <div className="flex items-center justify-center gap-2 text-4xl font-bold tabular-nums">
+              <input
+                autoFocus
+                inputMode="numeric"
+                aria-label="Minuten"
+                value={editClock.min}
+                onChange={(e) => setEditClock({ ...editClock, min: e.target.value, error: '' })}
+                onFocus={(e) => e.target.select()}
+                className="w-24 rounded-lg border border-white/25 bg-black/30 text-center text-4xl text-white"
+              />
+              <span>:</span>
+              <input
+                inputMode="numeric"
+                aria-label="Seconden"
+                value={editClock.sec}
+                onChange={(e) => setEditClock({ ...editClock, sec: e.target.value, error: '' })}
+                onFocus={(e) => e.target.select()}
+                className="w-24 rounded-lg border border-white/25 bg-black/30 text-center text-4xl text-white"
+              />
+            </div>
+            {editClock.error && <p className="mt-2 text-sm font-semibold text-red-300">{editClock.error}</p>}
+            <div className="mt-4 flex gap-2">
+              <button
+                type="submit"
+                className="min-h-12 flex-1 rounded-lg bg-white/15 px-4 font-bold hover:bg-white/25"
+              >
+                Opslaan
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditClock(null)}
+                className="min-h-12 rounded-lg border border-white/30 px-4 font-semibold hover:bg-white/10"
+              >
+                Annuleren
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {showPrep && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -678,6 +778,7 @@ function LiveScreen({
           match={match}
           teams={teams}
           players={players}
+          actions={actions}
           getClockMs={() => capGameMs(clock.get(), period)}
           onClose={(message) => {
             setFlow(null)

@@ -333,3 +333,90 @@ UPDATE 30 NOVEMBER 2026 (7) - Map app\ voor testers via Git
   browsers; de beveiliging zit in de Supabase-regels). Maak de repo bij twijfel privé.
 - Nog niet getest: dubbelklikken op het .bat-bestand op een andere computer (alleen de
   server is getest, zonder het browservenster te openen).
+
+
+UPDATE 30 NOVEMBER 2026 (8) - Klok handmatig aanpassen op het live-scherm
+- De grote klok (30:00 aftellen) is nu een knop met een potloodje. Tik erop: venster
+  "Klok aanpassen" met minuten en seconden; Opslaan zet de resterende tijd van de
+  huidige helft (00:00 t/m 30:00, anders melding). Loopt de klok, dan loopt hij door vanaf
+  de nieuwe waarde; staat hij stil, dan blijft hij stil. Uit bij een beëindigde wedstrijd.
+- Gevolg: lopende 2-minutenstraffen rekenen mee met de nieuwe klok (ze volgen de
+  wedstrijdklok). Eerder gelogde acties houden hun oude kloktijd.
+- Bestanden: clock.ts (clockForRemaining, parseCountdown), LivePage.tsx, clock.test.ts.
+  319 tests slagen, build slaagt, in de browser bekeken (12:34 gezet).
+- app\site bijgewerkt met de nieuwe build; testrepo (BackHand-Test) nog zelf bijwerken
+  met de subtree-commando's.
+- Open: niet getest op een echt tablet.
+
+
+UPDATE 30 NOVEMBER 2026 (9) - 2 minuten optellen, 3e keer = rood, kaartkleuren
+- 2 minuten tellen op: krijgt een speler een 2 minuten terwijl hij nog uit staat (of 2 tegelijk),
+  dan wordt de nieuwe straf achter de lopende gezet: 2 x 2 = 4 minuten, 3 x = 6 minuten, als
+  1 regel in het 2-minutenvak, met "(2×2 min)". Andere spelers tellen niet mee. Een straf die
+  pas begint nadat de vorige voorbij is blijft een aparte straf. (clock.ts activePenalties,
+  veld count; LivePanels.tsx PenaltyList)
+- 3e keer 2 minuten voor dezelfde speler: de app zet er automatisch een rode kaart bij (zelfde
+  groep, dus Ongedaan maken haalt beide weg) en meldt "3e keer 2 minuten: rode kaart, de speler
+  moet het veld verlaten". Telt de 2 minuten van de hele wedstrijd; niet voor staf; bij de 4e keer
+  komt er geen tweede rood. De 2 minuten blijft zelf wel lopen (het team speelt 2 min met een
+  man minder). (flows.ts suspensionsOf, FlowSheet.tsx)
+- Kaartkleuren: geel, 2 min (grijs), rood en blauw hebben nu overal in het live-scherm hun
+  kleur: in "Fouten en kaarten" (vakjes en het venster na klikken: de chips en de rijen),
+  en de naam van de kaart in de geschiedenis. Gedeelde kleuren: CARD_COLORS in actions.ts.
+- Tests: 326 slagen, build slaagt, in de browser bekeken (venster van speler 10). app\site is
+  bijgewerkt; testrepo nog zelf bijwerken.
+- Open: de kleuren staan nog niet in de statistiektabellen en het rapport (kolommen Geel, 2 min,
+  Rood, Blauw); het automatische rood is niet in de browser met 3 echte straffen geprobeerd
+  (wel in de tests).
+
+
+UPDATE 5 DECEMBER 2026 - Tweede scherm (Pi/iPad) toont het doelschema bij een doelpunt
+- Wat: klik je op Doelpunt (eigen team, ook 7m-doelpunt) en rond je de stappen af, dan stuurt de app het
+  doelpunt naar de proefserver op de laptop (poc-ipad, wss://localhost:8443). Op de Pi/iPad verschijnt
+  "Goal #<rugnummer>" met alleen het doelschema (3x3, gezien vanuit de schutter). Opslaan zet het gekozen
+  vak in de actie (Action.goalCell, dezelfde waarde als in het rapport). Later invullen laat de actie ongemoeid.
+- Waarom: coach wil bij een doelpunt direct het doelvak laten invullen op een tweede scherm, zonder internet.
+- Bestanden (app): src/lib/secondScreen.ts (verbinding, wachtrij voor als de server uit staat, toepassen van
+  het doelvak), src/hooks/useSecondScreen.ts, src/lib/secondScreen.test.ts (3 tests), FlowSheet.tsx (melden na
+  opslaan), LivePage.tsx (knop "Tweede scherm: verbonden/uit" onder Ongedaan maken, tik = aan/uit).
+  Bestanden (poc-ipad): server (veld kind='doel'), store.js, public/ipad.js + style.css (doelschema als vlak).
+- De verbinding staat alleen open zolang het live-scherm open is. Staat de server uit, dan blijft de app
+  gewoon werken (knop toont "niet verbonden", elke paar sec opnieuw proberen, max 50 doelpunten in de wachtrij).
+- Getest: tsc en build slagen, 329 unit tests slagen, poc-test 33/33. In de browser: demo-wedstrijd, doelpunt
+  met speler/positie/assist, het formulier verscheen op de echte Pi (doelschema), vak "rechts onder" gekozen en
+  opgeslagen: actie kreeg goalCell 8.
+- Niet getest: kabel zonder wifi, muisklikken op de Pi zelf, iPad/Safari, de app geopend via https://backhand.netlify.app
+  (Chrome kan dan toestemming vragen voor "apparaten in je netwerk"; localhost / app\site is aan te raden).
+- Open: app\site en de kaart/stick zijn NIET bijgewerkt (jouw lopende wijzigingen staan daar nog uncommitted).
+  De app-wijzigingen zijn niet gecommit omdat FlowSheet.tsx en LivePage.tsx ook jouw eerdere, nog niet gecommitte wijzigingen bevatten.
+
+
+UPDATE 5 DECEMBER 2026 (2) - Tweede scherm: volledige schotkaart zoals in het rapport
+- Wat: het tweede scherm (Pi/iPad) toont nu dezelfde invoer als Bewerk bij een schot in het rapport: halve veld
+  (goal bovenaan) met de standen Schietpositie / Stuit / Baltraject (tekenen) + een Wis-knop per onderdeel,
+  het doelschema 3x3 (gezien vanuit de schutter) en een notitie, met Opslaan en Later invullen. De schietpositie
+  staat vooraf ingevuld vanuit de positiekeuze in de app (te verplaatsen). Het balroute-lijntje (schutter, stuit,
+  doel) wordt getekend zoals in het rapport.
+- Terug in de app (src/lib/secondScreen.ts, applyDetails): x/y, bounce, path, goalCell en note worden in de actie
+  gezet, ook bij Later invullen (wat al is ingevuld blijft staan). Een leeggemaakt onderdeel wordt leeggemaakt.
+  Alleen wat verschilt wordt weggeschreven, herhalen kan geen kwaad.
+- Besluit Jelle: Opslaan/Later invullen bewaart wat is ingevuld. Open vraag van Jelle: bij welke acties het scherm
+  verschijnt (nu: doelpunt en 7m-doelpunt van het eigen team; aanpassen kan in secondScreenType() in secondScreen.ts).
+- Bestanden: app: secondScreen.ts, secondScreen.test.ts (5 tests), FlowSheet.tsx. poc-ipad: server.js (opschonen van
+  details, max 600 punten baltraject), store.js (init), public/ipad.js + style.css, test.mjs (38 tests).
+- Getest: tsc, build, 331 unit tests, poc-test 38/38. Echte Pi: stuit getikt, baltraject getekend, vak gekozen,
+  Opslaan: de actie in de app kreeg alles en het rapport toont het. Video: poc-ipad/demo-tweede-scherm.mp4.
+- Niet getest: iPad/Safari (touch tekenen), kabel zonder wifi. Notitie typen kan op de Pi niet (geen toetsenbord).
+
+
+UPDATE 5 DECEMBER 2026 (3) - Alles gecommit en gepusht, testversie bijgewerkt
+- Wat: alle code (ook tweede scherm: secondScreen.ts, useSecondScreen.ts, tests, FlowSheet/LivePage-wijzigingen,
+  2 minuten optellen, kaartkleuren) gecommit naar de BackHand-repo, branch poc-ipad (origin/main is een voorloper,
+  nog NIET samengevoegd). app\site is vervangen door de nieuwe build.
+- Testrepo BackHand-Test (inhoud = map app\: LEESMIJ.txt, Start Backhand.bat, server.ps1, site\) bijgewerkt met
+  dezelfde build en gepusht.
+- Getest: npm run build slaagt, 331 unit tests slagen (30 bestanden). Niet getest: de testversie op de testrepo zelf draaien.
+- Niet gecommit (bewust): app.zip, EHV-HVM test1/test2.pdf, REVIEW.txt (staat niet in git), .playwright-mcp/.
+- Kaart/stick (E:/F:) NIET bijgewerkt.
+- Open: poc-ipad nog niet in main; de wensen van Robin (schotbeeld per speler over elkaar, ook tegenstander, zwart goal /
+  rood stop-mis, soort schot: veld/penalty/break/SMU) zijn nog niet gebouwd.

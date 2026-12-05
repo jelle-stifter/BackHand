@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatPenaltyTimes, type ActivePenalty } from '../../lib/clock'
-import { ACTION_META } from '../../lib/actions'
+import { ACTION_META, CARD_COLORS } from '../../lib/actions'
 import { playerFoulActions, type FoulCardRow, type ScorerRow } from '../../lib/live'
 import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
@@ -118,7 +118,8 @@ export function PenaltyList({
                   style={{ background: p.teamId === ownTeamId ? colors.own : colors.opp }}
                 />
                 <span>
-                  <strong>{who}</strong> {formatPenaltyTimes(p)}
+                  <strong>{who}</strong>
+                  {p.count > 1 ? ` (${p.count}×2 min)` : ''} {formatPenaltyTimes(p)}
                 </span>
               </li>
             )
@@ -130,10 +131,10 @@ export function PenaltyList({
 }
 
 const CARD_BADGES: { key: 'yellow' | 'suspensions' | 'red' | 'blue'; label: string; bg: string; fg: string }[] = [
-  { key: 'yellow', label: 'Gele kaart', bg: '#eab308', fg: '#111' },
-  { key: 'suspensions', label: '2 minuten', bg: '#52525b', fg: '#fff' },
-  { key: 'red', label: 'Rode kaart', bg: '#dc2626', fg: '#fff' },
-  { key: 'blue', label: 'Blauwe kaart', bg: '#2563eb', fg: '#fff' },
+  { key: 'yellow', label: 'Gele kaart', ...CARD_COLORS.yellow_card! },
+  { key: 'suspensions', label: '2 minuten', ...CARD_COLORS.suspension! },
+  { key: 'red', label: 'Rode kaart', ...CARD_COLORS.red_card! },
+  { key: 'blue', label: 'Blauwe kaart', ...CARD_COLORS.blue_card! },
 ]
 
 function FoulList({
@@ -243,17 +244,25 @@ function FoulDetail({
           <>
             <ul className="mb-3 flex flex-wrap gap-2">
               {kinds.map((k) => (
-                <li key={k} className="rounded-full bg-white/10 px-3 py-1 text-sm font-semibold">
+                <li
+                  key={k}
+                  className="rounded-full bg-white/10 px-3 py-1 text-sm font-semibold"
+                  style={CARD_COLORS[k] ? { background: CARD_COLORS[k]!.bg, color: CARD_COLORS[k]!.fg } : undefined}
+                >
                   {ACTION_META[k].label}: {actions.filter((a) => a.type === k).length}
                 </li>
               ))}
             </ul>
             <ul className="space-y-1">
               {actions.map((a) => (
-                <li key={a.id} className="flex items-center gap-3 rounded-md bg-white/5 px-3 py-2 text-sm">
-                  <span className="tabular-nums text-white/60">{formatClock(a.matchClockMs)}</span>
+                <li
+                  key={a.id}
+                  className="flex items-center gap-3 rounded-md bg-white/5 px-3 py-2 text-sm"
+                  style={CARD_COLORS[a.type] ? { background: CARD_COLORS[a.type]!.bg, color: CARD_COLORS[a.type]!.fg } : undefined}
+                >
+                  <span className="tabular-nums opacity-70">{formatClock(a.matchClockMs)}</span>
                   <span className="font-semibold">{ACTION_META[a.type].label}</span>
-                  <span className="ml-auto text-xs text-white/50">{a.period}e helft</span>
+                  <span className="ml-auto text-xs opacity-60">{a.period}e helft</span>
                 </li>
               ))}
             </ul>

@@ -64,6 +64,14 @@ export const KEEPER_FACED_TYPES: ActionType[] = [
   'penalty_miss',
 ]
 
+/** Colour of each card (and of the 2 minutes, grey) with a readable text colour. */
+export const CARD_COLORS: Partial<Record<ActionType, { bg: string; fg: string }>> = {
+  yellow_card: { bg: '#eab308', fg: '#111111' },
+  suspension: { bg: '#52525b', fg: '#ffffff' },
+  red_card: { bg: '#dc2626', fg: '#ffffff' },
+  blue_card: { bg: '#2563eb', fg: '#ffffff' },
+}
+
 /** Dot colours for the court views (distinct hues, shown with a legend). */
 export const ACTION_COLOR: Record<ActionType, string> = {
   goal: '#16a34a',

@@ -54,6 +54,26 @@ export function countdownMs(gameMs: number, period: number): number {
   return HALF_MS - elapsedInHalf(gameMs, period)
 }
 
+/**
+ * The game clock value (`Match.clockMs`) for a hand-set countdown: what the big
+ * clock must show (remaining time in this half, 0..30:00). Values outside that
+ * range are cut off.
+ */
+export function clockForRemaining(remainingMs: number, period: number): number {
+  const remaining = Math.min(HALF_MS, Math.max(0, Math.round(remainingMs)))
+  return periodStartMs(period) + HALF_MS - remaining
+}
+
+/** "mm" and "ss" typed by hand to milliseconds; null when it is not a valid time within the half. */
+export function parseCountdown(minutes: string, seconds: string): number | null {
+  if (!/^\d{1,2}$/.test(minutes.trim()) || !/^\d{1,2}$/.test(seconds.trim() || '0')) return null
+  const m = Number(minutes.trim())
+  const s = Number(seconds.trim() || '0')
+  if (s > 59) return null
+  const ms = (m * 60 + s) * 1000
+  return ms > HALF_MS ? null : ms
+}
+
 /** Game time never runs past the end of the current half. */
 export function capGameMs(gameMs: number, period: number): number {
   return Math.min(gameMs, periodStartMs(period) + HALF_MS)
@@ -79,11 +99,15 @@ export interface ActivePenalty {
   startMs: number
   endMs: number
   remainingMs: number
+  /** How many 2-minute suspensions are stacked in this entry (2 at once = 4 minutes). */
+  count: number
 }
 
 /**
  * Running 2-minute suspensions. The timer is the game clock, so it stands
  * still when the clock stands still. `nowMs` is the (capped) game time.
+ * A new suspension for a player who is still out is added to the end of the
+ * one that runs: 2 x 2 minutes = 4 minutes, shown as one entry.
  */
 export function activePenalties(
   actions: Pick<
@@ -93,25 +117,39 @@ export function activePenalties(
   nowMs: number,
   carryOver = PENALTY_CARRIES_OVER,
 ): ActivePenalty[] {
-  const out: ActivePenalty[] = []
-  for (const a of actions) {
-    if (a.type !== 'suspension') continue
-    const full = a.matchClockMs + PENALTY_MS
-    const endMs = carryOver ? full : Math.min(full, periodStartMs(a.period) + HALF_MS)
-    const remainingMs = endMs - nowMs
-    if (remainingMs <= 0) continue
-    out.push({
+  const sorted = actions
+    .filter((a) => a.type === 'suspension')
+    .sort((a, b) => a.matchClockMs - b.matchClockMs || a.createdAt - b.createdAt)
+  const open = new Map<string, Omit<ActivePenalty, 'remainingMs'>>()
+  const blocks: Omit<ActivePenalty, 'remainingMs'>[] = []
+  const cap = (end: number, period: number) =>
+    carryOver ? end : Math.min(end, periodStartMs(period) + HALF_MS)
+  for (const a of sorted) {
+    const who = a.staffId ? `s:${a.staffId}` : `p:${a.playerId}`
+    const block = open.get(who)
+    if (block && a.matchClockMs < block.endMs) {
+      // Still out: this suspension starts when the previous one ends.
+      block.endMs = cap(block.endMs + PENALTY_MS, block.period)
+      block.count++
+      continue
+    }
+    const fresh = {
       actionId: a.id,
       teamId: a.teamId,
       playerId: a.playerId,
       staffId: a.staffId,
       period: a.period,
       startMs: a.matchClockMs,
-      endMs,
-      remainingMs,
-    })
+      endMs: cap(a.matchClockMs + PENALTY_MS, a.period),
+      count: 1,
+    }
+    open.set(who, fresh)
+    blocks.push(fresh)
   }
-  return out.sort((a, b) => a.endMs - b.endMs)
+  return blocks
+    .map((b) => ({ ...b, remainingMs: b.endMs - nowMs }))
+    .filter((b) => b.remainingMs > 0)
+    .sort((a, b) => a.endMs - b.endMs)
 }
 
 function mmss(ms: number): string {

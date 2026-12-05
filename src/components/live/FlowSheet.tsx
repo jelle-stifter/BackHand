@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { repo } from '../../db/repo'
+import { announceGoal, secondScreenType } from '../../lib/secondScreen'
 import { ACTION_META } from '../../lib/actions'
 import {
   applyDeferred,
@@ -15,7 +16,7 @@ import {
 import { opponentTeamId, ownSide, ownTeamId, shortName } from '../../lib/ownTeam'
 import { POSITION_ROWS, positionLabel } from '../../lib/positions'
 import { validateOpponentInput } from '../../lib/prep'
-import type { Match, Player, Team } from '../../types'
+import type { Action, Match, Player, Team } from '../../types'
 
 interface Item {
   value: string
@@ -168,6 +169,7 @@ export default function FlowSheet({
   match,
   teams,
   players,
+  actions,
   getClockMs,
   onClose,
 }: {
@@ -175,6 +177,8 @@ export default function FlowSheet({
   match: Match
   teams: Team[]
   players: Player[]
+  /** The actions of this match so far (to count a player's suspensions). */
+  actions: Action[]
   /** Game time to stamp on the actions. */
   getClockMs: () => number
   onClose: (message?: string) => void
@@ -209,16 +213,24 @@ export default function FlowSheet({
         ownTeamId: ownId,
         oppTeamId: oppId,
         ownGoalkeeperId: match.activeGoalkeeper[ownSide(match)],
+        suspensionsOf: (pid) => actions.filter((x) => x.type === 'suspension' && x.playerId === pid).length,
         groupId: crypto.randomUUID(),
       })
       const clockMs = Math.round(getClockMs())
-      for (const d of drafts) await repo.logAction({ ...d, clockMs })
+      for (const d of drafts) {
+        const saved = await repo.logAction({ ...d, clockMs })
+        // Doelpunt van het eigen team: het tweede scherm (Pi/iPad) toont het doelschema.
+        const shooter = players.find((p) => p.id === d.playerId)
+        if (d.teamId === ownId && secondScreenType(d.type) && shooter) announceGoal(saved.id, shooter.number, typeof saved.x === 'number' && typeof saved.y === 'number' ? { x: saved.x, y: saved.y } : undefined)
+      }
       // The keeper you pick is the keeper on court from now on.
       if (a.keeper && a.keeper !== TODO_ANSWER) await repo.setActiveGoalkeeper(match.id, ownSide(match), a.keeper)
       const who = players.find((p) => p.id === drafts[0]?.playerId)
       const staff = teamOf(drafts[0]?.teamId)?.staff?.find((s) => s.id === drafts[0]?.staffId)
+      const redToo = drafts.some((d) => d.type === 'red_card') && spec.kind === 'card'
       onClose(
-        `${flowTitle(spec)}${who ? ` · #${who.number} ${who.name}` : staff ? ` · ${staff.name}` : ''}`,
+        `${flowTitle(spec)}${who ? ` · #${who.number} ${who.name}` : staff ? ` · ${staff.name}` : ''}` +
+          (redToo ? '. 3e keer 2 minuten: rode kaart, de speler moet het veld verlaten' : ''),
       )
     } catch (e) {
       setBusy(false)

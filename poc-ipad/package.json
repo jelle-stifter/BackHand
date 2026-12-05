@@ -1,0 +1,14 @@
+{
+  "name": "poc-ipad",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Losstaande proefversie: laptop stuurt goals naar een tweede scherm (iPad/Pi) via https en wss, zonder internet.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}

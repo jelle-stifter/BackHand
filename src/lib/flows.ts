@@ -213,6 +213,8 @@ export interface FlowContext {
   oppTeamId: string
   /** The own keeper on court (default for goals against). */
   ownGoalkeeperId?: string
+  /** How many 2-minute suspensions a player already has in this match (3rd one = red card). */
+  suspensionsOf?: (playerId: string) => number
   groupId: string
 }
 
@@ -324,16 +326,18 @@ export function buildActions(spec: FlowSpec, a: Answers, ctx: FlowContext): Acti
       const t = team(a.team === 'opp' ? 'opp' : 'own')
       const isStaff = a.person.startsWith('s:')
       const pid = skipped(a.person) ? '' : a.person.slice(2)
-      return [
-        {
-          ...base,
-          teamId: t,
-          playerId: isStaff ? '' : pid,
-          staffId: isStaff ? pid : undefined,
-          type: spec.type,
-          todo: todo([skipped(a.person), 'speler']),
-        },
-      ]
+      const card: ActionDraft = {
+        ...base,
+        teamId: t,
+        playerId: isStaff ? '' : pid,
+        staffId: isStaff ? pid : undefined,
+        type: spec.type,
+        todo: todo([skipped(a.person), 'speler']),
+      }
+      // A player's 3rd suspension is a red card: he has to leave the court.
+      if (spec.type === 'suspension' && !isStaff && pid && (ctx.suspensionsOf?.(pid) ?? 0) + 1 === 3)
+        return [card, { ...base, teamId: t, playerId: pid, type: 'red_card' }]
+      return [card]
     }
     case 'penalty': {
       const own = spec.side === 'own'

@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# poc-ipad: certificaten, sleutels en testdata nooit committen
+poc-ipad/certs/
+poc-ipad/data/
+poc-ipad/.test-*/
+*.pem
+*.key
+rootCA*

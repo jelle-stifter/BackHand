@@ -135,7 +135,9 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
         const ts = Number.isFinite(m.ts) && Math.abs(m.ts - Date.now()) < 7 * 24 * 3600e3 ? m.ts : Date.now()
         const kind = m.kind === 'doel' ? 'doel' : undefined
         const init = kind && m.init && cleanPoint(m.init.shooter) ? { shooter: cleanPoint(m.init.shooter) } : undefined
-        const isNew = store.addGoal(m.id, number, ts, kind, init)
+        // Kopje (Goal, Gestopt, Naast, ...): alleen letters, cijfers, spaties en een paar tekens, hoogstens 24.
+        const label = kind && typeof m.label === 'string' && /^[\p{L}\p{N} ()+.-]{1,24}$/u.test(m.label) ? m.label : undefined
+        const isNew = store.addGoal(m.id, number, ts, kind, init, label)
         send(ws, { t: 'ack', id: m.id })
         if (isNew) broadcast({ t: 'goal', goal: store.get(m.id) })
       } else if (m.t === 'submit' && ws.role === 'ipad') {

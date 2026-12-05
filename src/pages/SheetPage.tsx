@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import MatchReport from '../components/MatchReport'
+import ShotOverview from '../components/ShotOverview'
+import { shotRecords } from '../lib/shotMap'
 import { KeeperGoalSection, MatchNotes, ShotsSection, TodoSection } from '../components/ReportSections'
 
 /**
@@ -57,6 +59,14 @@ export default function SheetPage({ matchId }: { matchId: string }) {
       </div>
 
       <MatchReport match={match} teams={teams} players={players} actions={actions} />
+
+      <ShotOverview
+        shots={shotRecords(actions, players)}
+        players={players}
+        teamName={teamName}
+        teamIds={[match.homeTeamId, match.awayTeamId]}
+        title="Schotbeelden"
+      />
 
       <div className="no-print space-y-6">
         <TodoSection match={match} actions={actions} players={players} teamName={teamName} />

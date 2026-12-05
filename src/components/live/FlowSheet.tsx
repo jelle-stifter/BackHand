@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { repo } from '../../db/repo'
-import { announceGoal, secondScreenType } from '../../lib/secondScreen'
+import { announceGoal, secondScreenShot } from '../../lib/secondScreen'
 import { ACTION_META } from '../../lib/actions'
 import {
   applyDeferred,
@@ -219,9 +219,9 @@ export default function FlowSheet({
       const clockMs = Math.round(getClockMs())
       for (const d of drafts) {
         const saved = await repo.logAction({ ...d, clockMs })
-        // Doelpunt van het eigen team: het tweede scherm (Pi/iPad) toont het doelschema.
-        const shooter = players.find((p) => p.id === d.playerId)
-        if (d.teamId === ownId && secondScreenType(d.type) && shooter) announceGoal(saved.id, shooter.number, typeof saved.x === 'number' && typeof saved.y === 'number' ? { x: saved.x, y: saved.y } : undefined)
+        // Elk schot (doelpunt, gestopt, naast, 7m; ook van de tegenstander): het tweede scherm (Pi/iPad) toont de schotkaart.
+        const shot = secondScreenShot(d, saved, ownId, players)
+        if (shot) announceGoal(saved.id, shot.number, shot.shooter, shot.label)
       }
       // The keeper you pick is the keeper on court from now on.
       if (a.keeper && a.keeper !== TODO_ANSWER) await repo.setActiveGoalkeeper(match.id, ownSide(match), a.keeper)

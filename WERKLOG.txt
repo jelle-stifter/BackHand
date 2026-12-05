@@ -420,3 +420,29 @@ UPDATE 5 DECEMBER 2026 (3) - Alles gecommit en gepusht, testversie bijgewerkt
 - Kaart/stick (E:/F:) NIET bijgewerkt.
 - Open: poc-ipad nog niet in main; de wensen van Robin (schotbeeld per speler over elkaar, ook tegenstander, zwart goal /
   rood stop-mis, soort schot: veld/penalty/break/SMU) zijn nog niet gebouwd.
+
+
+UPDATE 5 DECEMBER 2026 (4) - Wensen van Robin: schotbeelden per speler over elkaar + tweede scherm bij elk schot
+- Wat (1): nieuw blok "Schotbeelden" onder het rapport (SheetPage) en "Schotbeeld van deze speler" op de spelerspagina.
+  Alle schoten van een team of speler liggen over elkaar op het halve veld (lijn schietpositie - stuit - doelvak, of het
+  getekende baltraject) en in het doel van 3x3 vakken (stippen). ZWART = doelpunt, ROOD = gestopt of naast.
+  Knoppen: team (beide teams, dus ook de tegenstander), speler (alle spelers of 1 nummer), soort schot (uit het veld,
+  penalty, break, SMU, met aantallen), uitkomst (alles / doelpunten / gestopt en naast) en "tegen keeper" (keeperwissel).
+  Soort schot is afgeleid: penalty = 7m-acties of positie P, break = positie Br, SMU = positie SMU, rest = veld.
+  Gestopte schoten komen uit Save/Block met schutter (positie uit de code, in het vlak van de schutter) en uit Schot.
+- Wat (2): het tweede scherm (Pi/iPad) verschijnt nu bij elk schot, van beide teams: goal, goal tegen, schot, niet op doel,
+  7m (goal/gestopt/naast) en een stop (Save/Block, met de schutter van de tegenstander). Kopje op het scherm
+  (Goal, Gestopt (tegen), 7m gestopt, ...). Bij een stop wordt de schietpositie niet in de actie van de keeper bewaard
+  (ander vlak); stuit, baltraject, doelvak en notitie wel.
+- Bestanden: src/lib/shotMap.ts (+test), src/components/ShotOverview.tsx, HalfCourt.tsx (geometrie geexporteerd),
+  SheetPage.tsx, PlayerPage.tsx, src/lib/secondScreen.ts (secondScreenShot, label) (+test), FlowSheet.tsx;
+  poc-ipad: server.js, store.js (veld label), public/ipad.js (kopje), test.mjs (40 tests).
+- Getest: tsc, build, 340 unit tests, poc-test 40/40; Schotbeelden in de browser bekeken met demodata (door mij met
+  doelvak/stuit/baltraject aangevuld in de testbrowser). Server en Pi opnieuw gestart met de nieuwe code.
+  app\site bijgewerkt met deze build; NIET gecommit, kaart/stick en BackHand-Test NIET bijgewerkt.
+- Niet getest: een stop echt via het tweede scherm; de spelerspagina in de browser; afdrukken van het nieuwe blok;
+  iPad/Safari.
+- Open: stops (Save/Block) kunnen in het rapport nog niet via Bewerk een baltraject krijgen (alleen via het tweede
+  scherm); schotbeeld over meerdere wedstrijden voor een tegenstander-speler (nu per wedstrijd, of per speler op de
+  spelerspagina als die speler in de app staat); het tweede scherm kan niet per soort schot uitgezet worden (veel
+  invoer als alles aan staat). Tegenstander-doelpunten krijgen alleen de schotkaart als het rugnummer is ingevuld.

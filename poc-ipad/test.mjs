@@ -170,6 +170,15 @@ try {
   await sleep(300)
   check('een opgeslagen schotkaart wordt niet meer overschreven', logLines().filter((l) => l.includes(idD)).length === 3)
 
+  const idL = 'dddddddd-0008'
+  laptop.send({ t: 'goal', kind: 'doel', id: idL, number: 7, ts: Date.now(), label: 'Gestopt (tegen)' })
+  const gl = await ipad.waitFor((m) => m.t === 'goal' && m.goal.id === idL)
+  check('kopje (label) komt mee bij het tweede scherm', gl?.goal.label === 'Gestopt (tegen)', JSON.stringify(gl?.goal))
+  const idL2 = 'dddddddd-0009'
+  laptop.send({ t: 'goal', kind: 'doel', id: idL2, number: 8, ts: Date.now(), label: '<b>x</b>' })
+  const gl2 = await ipad.waitFor((m) => m.t === 'goal' && m.goal.id === idL2)
+  check('een onveilig kopje wordt weggegooid', gl2?.goal.label === undefined, JSON.stringify(gl2?.goal))
+
   console.log('--- 8. Server herstarten zonder dataverlies ---')
   const snapshotBefore = JSON.stringify((await (async () => { const c = new Client('ipad'); await c.opened; const h = await c.waitFor((m) => m.t === 'hello'); await c.close(); return h.goals })()))
   laptop.ws.terminate(); ipad.ws.terminate()
@@ -180,7 +189,7 @@ try {
   await startChild()
   laptop = new Client('laptop'); await laptop.opened
   const h2 = await laptop.waitFor((m) => m.t === 'hello')
-  check('na herstart zijn alle 4 goals er nog', h2.goals.length === 4)
+  check('na herstart zijn alle 6 goals er nog', h2.goals.length === 6)
   check('na herstart zijn alle gegevens identiek (ook status en details)', JSON.stringify(h2.goals) === snapshotBefore)
   laptop.send({ t: 'goal', id: 'gggggggg-0006', number: 21, ts: Date.now() })
   check('na herstart (met afgebroken regel) kan een nieuwe goal worden opgeslagen', !!(await laptop.waitFor((m) => m.t === 'ack' && m.id === 'gggggggg-0006')))
@@ -188,7 +197,7 @@ try {
   await startChild()
   const l3 = new Client('laptop'); await l3.opened
   const h3 = await l3.waitFor((m) => m.t === 'hello')
-  check('nieuwe goal overleeft ook de tweede herstart', h3.goals.length === 5 && h3.goals.some((g) => g.id === 'gggggggg-0006'))
+  check('nieuwe goal overleeft ook de tweede herstart', h3.goals.length === 7 && h3.goals.some((g) => g.id === 'gggggggg-0006'))
   await l3.close()
   console.log('    Bestand goals.jsonl:')
   logLines().forEach((l) => console.log('      ' + l))

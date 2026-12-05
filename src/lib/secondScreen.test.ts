@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { db } from '../db/schema'
 import { repo } from '../db/repo'
-import { applyDetails, secondScreenType } from './secondScreen'
+import { applyDetails, secondScreenShot, secondScreenType } from './secondScreen'
+import { POSITION_POINT } from './positions'
 
 async function goal() {
   const h = await repo.addTeam('HVM')
@@ -60,9 +61,44 @@ describe('tweede scherm: schotkaart terug in de actie', () => {
     expect(a.path).toBeUndefined()
   })
 
-  it('alleen doelpunten en 7m-doelpunten gaan naar het tweede scherm', () => {
-    expect(secondScreenType('goal')).toBe(true)
-    expect(secondScreenType('penalty_goal')).toBe(true)
-    expect(secondScreenType('shot')).toBe(false)
+  it('alle schoten gaan naar het tweede scherm, andere acties niet', () => {
+    for (const t of ['goal', 'penalty_goal', 'penalty_saved', 'penalty_miss', 'shot', 'off_target', 'save', 'block'])
+      expect(secondScreenType(t)).toBe(true)
+    for (const t of ['turnover', 'foul', 'assist', 'yellow_card', 'interception']) expect(secondScreenType(t)).toBe(false)
+  })
+
+  const players = [
+    { id: 'h7', number: 7, teamId: 'HVM' },
+    { id: 'e9', number: 9, teamId: 'EHV' },
+  ]
+  it('kopje, rugnummer en beginpositie per soort schot, ook van de tegenstander', () => {
+    expect(secondScreenShot({ type: 'goal', teamId: 'HVM', playerId: 'h7' }, { x: 0.8, y: 0.3 }, 'HVM', players)).toEqual({
+      number: 7, label: 'Goal', shooter: { x: 0.8, y: 0.3 },
+    })
+    expect(secondScreenShot({ type: 'goal', teamId: 'EHV', playerId: 'e9' }, {}, 'HVM', players)).toEqual({ number: 9, label: 'Goal (tegen)' })
+    expect(secondScreenShot({ type: 'off_target', teamId: 'HVM', playerId: 'h7' }, {}, 'HVM', players)?.label).toBe('Niet op doel')
+    // Een save: de schutter is de tegenstander; de positie komt uit de code (in zijn vlak).
+    const s = secondScreenShot({ type: 'save', teamId: 'HVM', playerId: 'hk', shooterId: 'e9', position: 'RO' }, { x: 0.1, y: 0.1 }, 'HVM', players)
+    expect(s).toEqual({ number: 9, label: 'Gestopt (tegen)', shooter: POSITION_POINT.RO })
+    expect(secondScreenShot({ type: 'penalty_saved', teamId: 'EHV', playerId: 'e9' }, {}, 'HVM', players)?.label).toBe('7m gestopt (tegen)')
+  })
+
+  it('zonder bekende schutter, of zonder schot, geen bericht', () => {
+    expect(secondScreenShot({ type: 'save', teamId: 'HVM', playerId: 'hk' }, {}, 'HVM', players)).toBeNull()
+    expect(secondScreenShot({ type: 'goal', teamId: 'HVM', playerId: '' }, {}, 'HVM', players)).toBeNull()
+    expect(secondScreenShot({ type: 'turnover', teamId: 'HVM', playerId: 'h7' }, {}, 'HVM', players)).toBeNull()
+  })
+
+  it('bij een stop wordt de schietpositie niet in de actie van de keeper gezet (ander vlak)', async () => {
+    const h = await repo.addTeam('HVM2')
+    const a = await repo.addTeam('EHV2')
+    const k = await repo.addPlayer({ teamId: h.id, name: 'K', number: 1, position: '', isGoalkeeper: true })
+    const m = await repo.addMatch({ homeTeamId: h.id, awayTeamId: a.id, date: '2026-12-05' })
+    const act = await repo.logAction({ matchId: m.id, teamId: h.id, playerId: k.id, type: 'save', position: 'RO' })
+    await applyDetails({ id: act.id, kind: 'doel', status: 'saved', details: { corner: 4, shooter: { x: 0.8, y: 0.3 }, bounce: { x: 0.9, y: 0.4 } } })
+    const r = await get(act.id)
+    expect(r.goalCell).toBe(4)
+    expect(r.bounce).toEqual({ x: 0.9, y: 0.4 })
+    expect(r.x).toBeUndefined()
   })
 })

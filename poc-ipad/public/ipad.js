@@ -47,7 +47,7 @@
     queueEl.textContent = ''
     q.forEach(function (g) {
       var li = Poc.el('li')
-      li.appendChild(Poc.el('span', null, 'Goal #' + g.number + ' (' + Poc.time(g.createdAt) + ')'))
+      li.appendChild(Poc.el('span', null, (g.label || 'Goal') + ' #' + g.number + ' (' + Poc.time(g.createdAt) + ')'))
       li.appendChild(Poc.el('span', { class: 'tag pending' }, g.id === openId ? 'Open' : 'Wacht'))
       queueEl.appendChild(li)
     })
@@ -55,7 +55,7 @@
     laterEl.textContent = ''
     l.forEach(function (g) {
       var li = Poc.el('li')
-      li.appendChild(Poc.el('span', null, 'Goal #' + g.number))
+      li.appendChild(Poc.el('span', null, (g.label || 'Goal') + ' #' + g.number))
       var b = Poc.el('button', { class: 'btn', type: 'button' }, g.id === openId ? 'Open' : 'Openen')
       b.disabled = g.id === openId
       b.addEventListener('click', function () { openGoal(g.id) })
@@ -250,7 +250,7 @@
              shooter: d.shooter, bounce: d.bounce, path: d.path || [], note: d.note || '' }
     formArea.classList.remove('shotcard')
     formArea.textContent = ''
-    formArea.appendChild(Poc.el('h1', null, 'Goal #' + g.number))
+    formArea.appendChild(Poc.el('h1', null, (g.label || 'Goal') + ' #' + g.number))
 
     if (g.kind === 'doel') return buildShotCard(g)
 

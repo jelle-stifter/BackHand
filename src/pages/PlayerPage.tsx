@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import Court from '../components/Court'
+import ShotOverview from '../components/ShotOverview'
+import { shotRecords } from '../lib/shotMap'
 import { ACTION_META } from '../lib/actions'
 import { hasPosition } from '../lib/court'
 import { heatGrid } from '../lib/heat'
@@ -27,9 +29,10 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
   const teams = useLiveQuery(() => db.teams.toArray(), [])
   const matches = useLiveQuery(() => db.matches.toArray(), [])
   const actions = useLiveQuery(() => db.actions.toArray(), [])
+  const allPlayers = useLiveQuery(() => db.players.toArray(), [])
   const [type, setType] = useState<ActionType | ''>('goal')
 
-  if (!teams || !matches || !actions) return null
+  if (!teams || !matches || !actions || !allPlayers) return null
   if (!player)
     return (
       <div className="card">
@@ -185,6 +188,14 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
           />
         )}
       </section>
+
+      <ShotOverview
+        shots={shotRecords(actions, allPlayers)}
+        players={allPlayers}
+        teamName={teamName}
+        fixedPlayerId={player.id}
+        title="Schotbeeld van deze speler"
+      />
 
       <section className="card space-y-3" aria-label="Heatmap">
         <div className="flex flex-wrap items-center justify-between gap-3">

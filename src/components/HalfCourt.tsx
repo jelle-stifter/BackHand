@@ -4,15 +4,15 @@ import { cellGoalPoint } from '../lib/shots'
 type P = { x: number; y: number }
 
 // Attacking half in metres: x 20..40, with a 1 m margin so the goal stays visible.
-const W = 40
-const H = 20
+export const W = 40
+export const H = 20
 // The half is drawn turned 90 degrees (goal at the top): (x, y) -> (y, -x).
-const VB = '-1 -41 22 22'
-const VW = 22
-const VH = 22
-const ROT = 'rotate(-90)'
+export const VB = '-1 -41 22 22'
+export const VW = 22
+export const VH = 22
+export const ROT = 'rotate(-90)'
 
-const area = (r: number) =>
+export const area = (r: number) =>
   `M${W} ${8.5 - r}A${r} ${r} 0 0 0 ${W - r} 8.5L${W - r} 11.5A${r} ${r} 0 0 0 ${W} ${11.5 + r}`
 
 export type HalfMode = 'shooter' | 'bounce' | 'draw' | null // schietpositie, stuit, baltraject

@@ -1,8 +1,12 @@
 import { db } from '../db/schema'
 import { repo } from '../db/repo'
+import { ACTION_META } from './actions'
+import { POSITION_POINT } from './positions'
+import { SHOT_TYPES } from './shots'
+import type { PositionCode } from '../types'
 
 /**
- * Tweede scherm (Pi / iPad): bij een doelpunt van het eigen team stuurt de app een bericht naar de
+ * Tweede scherm (Pi / iPad): bij elk schot (doelpunt, gestopt, naast, 7m; van beide teams) stuurt de app een bericht naar de
  * proefserver op de laptop (poc-ipad, https/wss, zonder internet). Op het tweede scherm verschijnt het
  * schotkaart zoals in het rapport (schietpositie, stuit, baltraject, doelvak, notitie); wat daar wordt ingevuld komt
  * terug en wordt in de actie opgeslagen (x/y, bounce, path, goalCell, note).
@@ -22,6 +26,7 @@ interface Outgoing {
   number: number
   ts: number
   shooter?: P
+  label?: string
 }
 /** Wat het tweede scherm terugstuurt. null = leeggemaakt, ontbrekend = niet aangeraakt. */
 interface Details {
@@ -79,7 +84,7 @@ function setStatus(s: SecondScreenStatus) {
 
 function sendOutbox() {
   if (!ws || ws.readyState !== 1) return
-  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined }))
+  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined, label: o.label }))
 }
 function ack(id: string) {
   const next = outbox.filter((o) => o.id !== id)
@@ -108,11 +113,16 @@ export async function applyDetails(g: ServerGoal) {
   const action = await db.actions.get(g.id)
   if (!action) return
   const patch: Parameters<typeof repo.updateAction>[1] = {}
+  // Bij een stop of block hoort de schietpositie bij de schutter van de tegenstander: die past niet in het vlak van
+  // het keepersteam, dus de positie wordt daar niet opgeslagen (het baltraject begint wel bij de schutter).
+  const ofShooter = action.type === 'save' || action.type === 'block'
   if (typeof d.corner === 'number' && Number.isInteger(d.corner) && d.corner >= 0 && d.corner <= 8 && action.goalCell !== d.corner) {
     patch.goalCell = d.corner
   }
   const here: P | null = typeof action.x === 'number' && typeof action.y === 'number' ? { x: action.x, y: action.y } : null
-  if (okPoint(d.shooter) && !samePoint(here, d.shooter)) {
+  if (ofShooter) {
+    // zie hierboven
+  } else if (okPoint(d.shooter) && !samePoint(here, d.shooter)) {
     patch.x = d.shooter.x
     patch.y = d.shooter.y
   } else if (d.shooter === null && here) {
@@ -239,14 +249,40 @@ export function setEnabled(on: boolean) {
 }
 
 /** Stuur een doelpunt van het eigen team naar het tweede scherm (alleen als de functie aan staat). */
-export function announceGoal(actionId: string, shirtNumber: number, shooter?: P) {
+export function announceGoal(actionId: string, shirtNumber: number, shooter?: P, label?: string) {
   if (!isEnabled()) return
   if (!outbox.some((o) => o.id === actionId)) {
-    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}) })
+    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}), ...(label ? { label } : {}) })
     outbox = outbox.slice(-50)
     write(KEY_OUT, outbox)
   }
   sendOutbox()
 }
 
-export const secondScreenType = (type: string) => type === 'goal' || type === 'penalty_goal'
+/** Acties met een schot: doelpunt, gestopt, naast, 7m. Een Save of Block hoort bij de schutter van de tegenstander. */
+export const secondScreenType = (type: string) => SHOT_TYPES.includes(type as never) || type === 'save' || type === 'block'
+
+/**
+ * Wat het tweede scherm moet laten zien bij een opgeslagen actie: rugnummer van de schutter (eigen of tegenstander),
+ * een kopje en de beginpositie. null = geen schot, of de schutter is niet bekend (dan is er geen rugnummer).
+ */
+export function secondScreenShot(
+  d: { type: string; teamId: string; playerId: string; shooterId?: string; position?: PositionCode },
+  saved: { x?: number; y?: number },
+  ownTeamId: string,
+  players: { id: string; number: number; teamId: string }[],
+): { number: number; label: string; shooter?: P } | null {
+  if (!secondScreenType(d.type)) return null
+  const stop = d.type === 'save' || d.type === 'block'
+  const who = players.find((p) => p.id === (stop ? d.shooterId : d.playerId))
+  if (!who) return null
+  const base = stop ? (d.type === 'save' ? 'Gestopt' : 'Geblokt') : ACTION_META[d.type as keyof typeof ACTION_META].label
+  const label = `${base}${who.teamId === ownTeamId ? '' : ' (tegen)'}`.slice(0, 24)
+  const shooter =
+    stop || typeof saved.x !== 'number' || typeof saved.y !== 'number'
+      ? stop && d.position
+        ? POSITION_POINT[d.position]
+        : undefined
+      : { x: saved.x, y: saved.y }
+  return { number: who.number, label, ...(shooter ? { shooter } : {}) }
+}

@@ -15,6 +15,7 @@ const CERT = process.env.CERT || path.join(here, 'certs', 'server.pem')
 const KEY = process.env.KEY || path.join(here, 'certs', 'server-key.pem')
 const DATA_DIR = process.env.DATA_DIR || path.join(here, 'data')
 const TEST_HTTP = process.env.POC_TEST_HTTP === '1' // alleen voor geautomatiseerde tests
+const HTTP_PORT = Number(process.env.HTTP_PORT || 8080) // gewone http, zonder certificaat (standaard voor iPad/Pi)
 
 export const POSITIONS = ['LH', 'RH', 'LO', 'RO', 'M', 'C', 'CC', 'BR', 'P']
 export const ATTACK_TYPES = ['positie', 'tegenaanval', 'snelle', 'overtal', 'ondertal']
@@ -61,7 +62,7 @@ function cleanDetails(d) {
   return out
 }
 
-export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert = CERT, key = KEY, plainHttp = TEST_HTTP } = {}) {
+export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert = CERT, key = KEY, plainHttp = TEST_HTTP, httpPort } = {}) {
   const store = openStore(dataDir)
   const handler = (req, res) => {
     const url = new URL(req.url, 'http://x')
@@ -86,18 +87,23 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
     : https.createServer({ cert: fs.readFileSync(cert), key: fs.readFileSync(key) }, handler)
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
-  server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url, 'http://x')
-    const role = url.searchParams.get('role')
-    if (url.pathname !== '/ws' || (role !== 'laptop' && role !== 'ipad')) {
-      socket.destroy()
-      return
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      ws.role = role
-      wss.emit('connection', ws)
+  const attach = (srv) =>
+    srv.on('upgrade', (req, socket, head) => {
+      const url = new URL(req.url, 'http://x')
+      const role = url.searchParams.get('role')
+      if (url.pathname !== '/ws' || (role !== 'laptop' && role !== 'ipad')) {
+        socket.destroy()
+        return
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        ws.role = role
+        wss.emit('connection', ws)
+      })
     })
-  })
+  attach(server)
+  // Tweede poort met gewone http (geen certificaat nodig): zelfde pagina's, zelfde opslag, zelfde verbindingen.
+  const plain = httpPort === undefined ? null : http.createServer(handler)
+  if (plain) attach(plain)
 
   const send = (ws, msg) => {
     if (ws.readyState === 1) ws.send(JSON.stringify(msg))
@@ -161,49 +167,61 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
     })
   }, 5000)
 
-  return new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(port, host, () => {
-      resolve({
-        server,
-        port: server.address().port,
-        store,
-        close: () =>
-          new Promise((r) => {
-            clearInterval(beat)
-            wss.clients.forEach((c) => c.terminate())
-            wss.close()
-            server.close(() => {
+  const listen = (srv, p) =>
+    new Promise((resolve, reject) => {
+      srv.once('error', reject)
+      srv.listen(p, host, () => resolve())
+    })
+  return listen(server, port)
+    .then(() => (plain ? listen(plain, httpPort) : undefined))
+    .then(() => ({
+      server,
+      port: server.address().port,
+      httpPort: plain ? plain.address().port : undefined,
+      store,
+      close: () =>
+        new Promise((r) => {
+          clearInterval(beat)
+          wss.clients.forEach((c) => c.terminate())
+          wss.close()
+          let open = plain ? 2 : 1
+          const done = () => {
+            if (--open === 0) {
               store.close()
               r()
-            })
-            server.closeAllConnections?.()
-          }),
-      })
-    })
-  })
+            }
+          }
+          server.close(done)
+          server.closeAllConnections?.()
+          if (plain) {
+            plain.close(done)
+            plain.closeAllConnections?.()
+          }
+        }),
+    }))
 }
 
-function printUrls(port) {
-  const scheme = TEST_HTTP ? 'http' : 'https'
-  console.log('Server draait. Open op een apparaat in hetzelfde netwerk:')
+function printUrls(s, secure) {
+  console.log('Server draait. Open op de iPad (zelfde netwerk of kabel) een van deze adressen:')
   const names = [`${os.hostname().toLowerCase()}.local`]
   for (const list of Object.values(os.networkInterfaces()))
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal) names.push(a.address)
-  console.log(`  Laptop: ${scheme}://localhost:${port}/laptop`)
-  for (const n of names) console.log(`  Tweede scherm: ${scheme}://${n}:${port}/ipad`)
+  const web = s.httpPort ?? s.port
+  const scheme = s.httpPort !== undefined || TEST_HTTP ? 'http' : 'https'
+  console.log(`  Laptop: ${scheme}://localhost:${web}/laptop`)
+  for (const n of names) console.log(`  Tweede scherm: ${scheme}://${n}:${web}/ipad`)
+  if (secure) console.log(`  (Met certificaat kan ook: https://localhost:${s.port}/ipad)`)
   console.log(`Gegevens: ${path.join(DATA_DIR, 'goals.jsonl')}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (!TEST_HTTP && (!fs.existsSync(CERT) || !fs.existsSync(KEY))) {
-    console.error(`Certificaat niet gevonden (${CERT}). Draai eerst: .\\setup-cert.ps1  (zie README.md)`)
-    process.exit(1)
-  }
-  startServer()
-    .then((s) => printUrls(s.port))
+  // Zonder certificaat: alleen gewone http (geen installatie nodig). Met certificaat: ook https op de andere poort.
+  const secure = !TEST_HTTP && fs.existsSync(CERT) && fs.existsSync(KEY)
+  const opts = TEST_HTTP ? {} : secure ? { httpPort: HTTP_PORT } : { plainHttp: true, port: HTTP_PORT }
+  startServer(opts)
+    .then((s) => printUrls(s, secure))
     .catch((e) => {
-      console.error('Starten mislukt:', e.code === 'EADDRINUSE' ? `poort ${PORT} is al in gebruik` : e.message)
+      console.error('Starten mislukt:', e.code === 'EADDRINUSE' ? 'een poort is al in gebruik (draait de server al?)' : e.message)
       process.exit(1)
     })
 }

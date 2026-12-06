@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import https from 'node:https'
+import http from 'node:http'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 
@@ -31,7 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let child = null
 function startChild() {
   return new Promise((resolve, reject) => {
-    child = spawn(process.execPath, ['server.js'], { cwd: here, env: { ...process.env, PORT: String(PORT), CERT: certFile, KEY: keyFile, DATA_DIR: dataDir } })
+    child = spawn(process.execPath, ['server.js'], { cwd: here, env: { ...process.env, PORT: String(PORT), HTTP_PORT: String(PORT + 1), CERT: certFile, KEY: keyFile, DATA_DIR: dataDir } })
     let out = ''
     child.stdout.on('data', (d) => { out += d; if (out.includes('Server draait')) resolve(out) })
     child.stderr.on('data', (d) => (out += d))
@@ -95,6 +96,15 @@ try {
   check('GET /%2e%2e/package.json = 404', (await get('/%2e%2e/package.json')).status === 404)
   const html = (await get('/laptop')).body + (await get('/ipad')).body + (await get('/common.js')).body
   check('geen externe adressen (CDN) in de pagina\'s', !/https?:\/\/(?!localhost)/.test(html.replace(/http:\/\/www\.w3\.org[^"']*/g, '')))
+
+  console.log('--- 2b. Gewone http zonder certificaat (voor iPad/Mac, geen installatie) ---')
+  const plainGet = (p) => new Promise((resolve, reject) => http.get({ host: 'localhost', port: PORT + 1, path: p }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) }).on('error', reject))
+  check('GET /ipad over gewone http = 200', (await plainGet('/ipad')) === 200)
+  check('GET /../server.js over http = 404', (await plainGet('/../server.js')) === 404)
+  const plainWs = new WebSocket(`ws://localhost:${PORT + 1}/ws?role=ipad`)
+  const plainHello = await new Promise((res) => { plainWs.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.t === 'hello') res(m) }); plainWs.on('error', () => res(null)) })
+  check('websocket (ws://) over gewone http werkt en geeft hello', plainHello !== null)
+  plainWs.close()
 
   console.log('--- 3. Goal versturen en opslaan ---')
   let laptop = new Client('laptop'); await laptop.opened

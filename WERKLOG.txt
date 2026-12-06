@@ -505,3 +505,14 @@ UPDATE 5 DECEMBER 2026 (10) - Live scherm: tik op een speler bij de topscorers v
 - Bestanden: src/components/live/PlayerShotsDialog.tsx (nieuw), LivePanels.tsx (rijen als knop), LivePage.tsx (actions meegeven).
 - Getest: tsc, 341 unit tests, build, in de browser (speler #9: 11 schoten, 7 goals). Niet getest: op een tablet met de vinger.
 - Let op: alleen spelers die in de topscorerlijst staan (minstens 1 doelpunt) zijn te kiezen; een speler zonder doelpunt staat er niet.
+
+
+UPDATE 6 DECEMBER 2026 - Tweede scherm zonder certificaat (gewone http)
+- Wat: de server luistert nu ook op gewone http (poort 8080, HTTP_PORT) naast https (8443, alleen als certs bestaan). Zonder certs alleen http. iPad opent
+  http://<naam>.local:8080/ipad: geen mkcert, geen rootCA op de iPad, geen profiel nodig. De app probeert eerst ws://localhost:8080, daarna wss://localhost:8443.
+- Waarom: certificaat installeren was te omslachtig bij een klant/iPad.
+- Bestanden: poc-ipad/server.js (tweede http-server, certs optioneel, printUrls), poc-ipad/test.mjs (45 tests), src/lib/secondScreen.ts (twee adressen).
+  Klantversie (BackHand-Test): setup-klant.ps1 / setup-klant-mac.command / Start-alles(.bat, -mac.command) zonder mkcert; KLANT-OPZET.md, LEES-MIJ-MAC.txt, temp/UPDATE-MAC.md herschreven.
+- Getest: tsc, 341 unit tests, poc-test 45/45 (http, ws over http), build; in de browser verbindt de app via ws (knop: verbonden). Niet getest: iPad/Safari via http,
+  Mac-scripts, Windows-firewall voor poort 8080 (regel moet nog gezet worden: netsh advfirewall firewall add rule name="poc-ipad 8080" dir=in action=allow protocol=TCP localport=8080 profile=any, als beheerder).
+- Open: de Pi-opstart gebruikt nog https/8443 en blijft werken zolang certs bestaan; Safari toont "Niet beveiligd" bij http (normaal).

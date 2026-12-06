@@ -18,7 +18,9 @@ export type SecondScreenStatus = 'uit' | 'verbinden' | 'verbonden' | 'geen verbi
 const KEY_ON = 'backhand.secondScreen.on'
 const KEY_OUT = 'backhand.secondScreen.outbox'
 const KEY_URL = 'backhand.secondScreen.url'
-const DEFAULT_URL = 'wss://localhost:8443/ws?role=laptop'
+// Eerst gewone http (geen certificaat nodig); lukt dat niet, dan https met certificaat. De server luistert op beide.
+const DEFAULT_URLS = ['ws://localhost:8080/ws?role=laptop', 'wss://localhost:8443/ws?role=laptop']
+let urlIndex = 0
 
 type P = { x: number; y: number }
 interface Outgoing {
@@ -175,6 +177,7 @@ function drop() {
     ws = null
   }
   if (running > 0 && isEnabled()) {
+    if (status !== 'verbonden') urlIndex++ // lukte het verbinden niet: volgende keer het andere adres proberen
     setStatus('geen verbinding')
     fails++
     clearTimeout(timer)
@@ -188,7 +191,7 @@ function open() {
   setStatus('verbinden')
   let sock: WebSocket
   try {
-    sock = new WebSocket(read<string>(KEY_URL, DEFAULT_URL))
+    sock = new WebSocket(read<string>(KEY_URL, '') || DEFAULT_URLS[urlIndex % DEFAULT_URLS.length])
   } catch {
     return drop()
   }

@@ -348,7 +348,7 @@ export default function MatchesPage() {
                         {formatDate(m.date)}
                         {m.time ? <span className="text-slate-500"> {m.time}</span> : null}
                       </td>
-                      <td className="font-semibold">
+                      <td className="font-semibold [overflow-wrap:anywhere]">
                         {label}
                         <ScorerPicker match={m} />
                         {live.has(m.id) && (

@@ -84,10 +84,12 @@ export function periodChange(
   period: number,
   delta: 1 | -1,
   periods = 2,
+  /** Clock per half when it was left: going back and forth loses no time. */
+  saved?: (number | null | undefined)[],
 ): { period: number; clockMs: number } | null {
   const next = period + delta
   if (next < 1 || next > periods) return null
-  return { period: next, clockMs: periodStartMs(next) }
+  return { period: next, clockMs: saved?.[next - 1] ?? periodStartMs(next) }
 }
 
 export interface ActivePenalty {

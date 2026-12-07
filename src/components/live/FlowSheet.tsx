@@ -445,7 +445,7 @@ export default function FlowSheet({
           </button>
         </div>
         {error && <p className="mb-2 text-sm font-semibold text-red-300">{error}</p>}
-        {step ? body(step) : <p className="py-6 text-center text-white/70">Opslaan…</p>}
+        {step ? <div key={step.key}>{body(step)}</div> : <p className="py-6 text-center text-white/70">Opslaan…</p>}
       </div>
     </div>
   )

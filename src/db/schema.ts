@@ -20,6 +20,9 @@ export interface OutboxEntry {
  */
 export const remoteTransactions = new WeakSet<object>()
 
+/** Transactions (back-up restore) whose deletes must stay local: never delete online data. */
+export const keepServerTransactions = new WeakSet<object>()
+
 /** Swappable in tests; in the app: only track when this device has online teams. */
 export const tracking = { enabled: hasOnlineTeams }
 
@@ -64,6 +67,7 @@ export class PivotalDB extends Dexie {
       op: OutboxEntry['op'],
     ) => {
       if (!tracking.enabled() || remoteTransactions.has(trans)) return
+      if (op === 'delete' && keepServerTransactions.has(trans)) return
       // Queue after the change itself is committed.
       ;(trans as { on: (e: string, f: () => void) => void }).on('complete', () => {
         void this.outbox

@@ -128,9 +128,11 @@ export async function fetchIdsIn(table: string, column: string, values: string[]
   return out
 }
 
-export async function upsertAll(table: string, rows: object[]) {
+export async function upsertAll(table: string, rows: object[], onlyNew = false) {
   for (const part of chunks(rows, CHUNK)) {
-    const { error } = await sb().from(table).upsert(part, { onConflict: 'id' })
+    const { error } = await sb()
+      .from(table)
+      .upsert(part, { onConflict: 'id', ignoreDuplicates: onlyNew })
     fail(error)
   }
 }
@@ -143,8 +145,9 @@ export async function deleteIds(table: string, ids: string[]) {
 }
 
 /**
- * Mirror one team to the server: add/update what exists locally and remove
- * what the coach deleted. Only for coach/assistant of that team.
+ * Upload by hand: adds what is not online yet. It never deletes or overwrites
+ * online rows (a device with old data would wipe the work of others); changes
+ * and deletions go through the automatic sync. Only for coach/assistant.
  * onlineTeamIds = teams I am a member of (never overwritten as "opponent").
  */
 export async function pushTeam(teamId: string, onlineTeamIds: Set<string>): Promise<PushResult> {
@@ -181,12 +184,11 @@ export async function pushTeam(teamId: string, onlineTeamIds: Set<string>): Prom
   await upsertAll(
     'teams',
     opponents.map((t) => ({ id: t.id, name: t.name, created_by: uid, updated_at: now })),
+    true,
   )
-  // Own team: rename (only a coach may; an assistant simply changes 0 rows).
-  fail((await sb().from('teams').update({ name: team.name, updated_at: now }).eq('id', teamId)).error)
 
   const playerRow = (p: Player) => ({ id: p.id, team_id: p.teamId, data: p, updated_at: now })
-  await upsertAll('players', [...players, ...opponentPlayers].map(playerRow))
+  await upsertAll('players', [...players, ...opponentPlayers].map(playerRow), true)
   await upsertAll(
     'matches',
     matches.map((m: Match) => ({
@@ -196,28 +198,13 @@ export async function pushTeam(teamId: string, onlineTeamIds: Set<string>): Prom
       data: m,
       updated_at: now,
     })),
+    true,
   )
   await upsertAll(
     'actions',
     actions.map((a) => ({ id: a.id, match_id: a.matchId, team_id: a.teamId, data: a, updated_at: now })),
+    true,
   )
-
-  // Remove from the server what no longer exists locally. Strictly limited to
-  // this team, its opponents and its matches, never to other online teams.
-  const keepPlayers = new Set([...players, ...opponentPlayers].map((p) => p.id))
-  const remotePlayers = await fetchIdsIn('players', 'team_id', [teamId, ...opponentIds])
-  await deleteIds('players', remotePlayers.filter((id) => !keepPlayers.has(id)))
-
-  const keepMatches = new Set(matchIds)
-  const remoteMatches = new Set([
-    ...(await fetchIdsIn('matches', 'home_team_id', [teamId])),
-    ...(await fetchIdsIn('matches', 'away_team_id', [teamId])),
-  ])
-  await deleteIds('matches', [...remoteMatches].filter((id) => !keepMatches.has(id)))
-
-  const keepActions = new Set(actions.map((a) => a.id))
-  const remoteActions = await fetchIdsIn('actions', 'match_id', matchIds)
-  await deleteIds('actions', remoteActions.filter((id) => !keepActions.has(id)))
 
   return { players: players.length, matches: matches.length, actions: actions.length }
 }

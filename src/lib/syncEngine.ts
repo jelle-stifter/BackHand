@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie'
 import { db, type OutboxEntry } from '../db/schema'
 import type { Match } from '../types'
 import { myMemberships, type Membership } from './cloud'
-import { loadMemberships } from './membershipCache'
+import { loadMemberships, takeDropQueue } from './membershipCache'
 import { supabase } from './supabase'
 import { deleteIds, fail, pruneDeleted, pullAll, sb, upsertAll } from './sync'
 
@@ -224,6 +224,8 @@ export function startSyncEngine(): () => void {
       setStatus({ state: 'syncing', message: '' })
       const memberships = await myMemberships()
       const uid = loadMemberships().uid
+      // Changes queued by another account on this device are never uploaded as mine.
+      if (takeDropQueue()) await db.outbox.clear()
       if (!uid || !memberships.some((m) => m.status === 'approved')) {
         setStatus({ state: 'idle', pending: 0 })
         return

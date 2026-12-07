@@ -58,13 +58,15 @@ export type PositionCode = 'LH' | 'RH' | 'LO' | 'RO' | 'M' | 'C' | 'K' | 'CC' | 
 export type PlayerPositionCode = PositionCode | 'O' | 'H'
 
 /** Fields that can be skipped during the match and filled in afterwards. */
-export type TodoField = 'speler' | 'keeper' | 'schutter' | 'assist' | 'positie'
+export type TodoField = 'speler' | 'keeper' | 'schutter' | 'assist' | 'positie' | 'fouled' | 'fouler'
 
 export interface Timeout {
   teamId: string
   /** Game clock (ms) when the timeout was taken. */
   clockMs: number
   period: number
+  /** Real time (epoch ms), so "Ongedaan maken" knows what was done last. */
+  createdAt?: number
 }
 
 export type AbsenceReason = 'afwezig' | 'blessure' | 'niet_in_selectie'
@@ -142,6 +144,8 @@ export interface Match {
   startedAt?: number
   /** Real time (epoch ms) when each half ended, index 0 = first half. */
   periodEnds?: number[]
+  /** Game clock per half at the moment it was left, index 0 = first half. */
+  periodClock?: number[]
   /** Timeouts per team with the clock moment (for the report only). */
   timeouts?: Timeout[]
   /** Online account (user id) that may score this match; set by a coach. */

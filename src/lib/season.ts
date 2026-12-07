@@ -1,5 +1,5 @@
 import { ownSide } from './ownTeam'
-import { emptyTotals, score, scoreByPeriod, type Totals } from './stats'
+import { playerTotals, score, scoreByPeriod, type Totals } from './stats'
 import type { Action, Match } from '../types'
 
 /**
@@ -50,21 +50,19 @@ export function seasonPlayerRows(
   matchIds: Set<string>,
   actions: Action[],
 ): PlayerSeasonRow[] {
-  const rows = new Map<string, { totals: Totals; matches: Set<string> }>()
-  for (const a of actions) {
-    if (!matchIds.has(a.matchId)) continue
-    const r = rows.get(a.playerId) ?? {
-      totals: emptyTotals(),
-      matches: new Set<string>(),
+  const selected = actions.filter((a) => matchIds.has(a.matchId))
+  // Matches per player: own actions, assists on a goal and stopped shots.
+  const played = new Map<string, Set<string>>()
+  for (const a of selected)
+    for (const id of [a.playerId, a.assistId, a.type === 'save' || a.type === 'block' ? a.shooterId : undefined]) {
+      if (!id) continue
+      played.set(id, (played.get(id) ?? new Set<string>()).add(a.matchId))
     }
-    r.totals[a.type]++
-    r.matches.add(a.matchId)
-    rows.set(a.playerId, r)
-  }
-  return [...rows.entries()].map(([playerId, r]) => ({
+  // Same totals as the match statistics; skipped players and staff get no row.
+  return [...playerTotals(selected)].map(([playerId, totals]) => ({
     playerId,
-    matches: r.matches.size,
-    totals: r.totals,
+    matches: played.get(playerId)?.size ?? 0,
+    totals,
   }))
 }
 

@@ -552,7 +552,12 @@ input:not([type='checkbox']):not([type='radio']) {
 }
 
 /* Comparison bars */
+.compare-head > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .compare-head {
+  gap: 1rem;
   display: flex;
   justify-content: space-between;
   margin-bottom: 0.5rem;

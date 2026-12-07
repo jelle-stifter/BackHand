@@ -98,7 +98,7 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
           <div className="tile-value">{totalGoals(totals)}</div>
           <div className="tile-sub">
             {played.length > 0
-              ? `${(totalGoals(totals) / played.length).toFixed(1)} per wedstrijd`
+              ? `${(totalGoals(totals) / played.length).toFixed(1).replace('.', ',')} per wedstrijd`
               : ' '}
           </div>
         </div>

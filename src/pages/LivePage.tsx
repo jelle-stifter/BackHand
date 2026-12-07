@@ -298,15 +298,23 @@ function LiveScreen({
 
   async function changePeriod(delta: 1 | -1) {
     if (finished) return
-    const change = periodChange(period, delta, periods)
+    const change = periodChange(period, delta, periods, match.periodClock)
     if (!change) return
+    if (clock.running && !confirm('De klok loopt nog. Toch van helft wisselen?')) return
+    const periodClock = [...(match.periodClock ?? [])]
+    periodClock[period - 1] = Math.round(capGameMs(clock.get(), period))
     clock.release()
     await repo.updateMatch(match.id, {
       currentPeriod: change.period,
       clockMs: change.clockMs,
       clockStartedAt: undefined,
+      periodClock,
       // Going to the next half: the half that was playing is over (real time, for the report).
-      ...(delta === 1 ? { periodEnds: withPeriodEnd(match.periodEnds, period, Date.now()) } : {}),
+      // Going back: that half is being played again, so its end time is dropped.
+      periodEnds:
+        delta === 1
+          ? withPeriodEnd(match.periodEnds, period, Date.now())
+          : (match.periodEnds ?? []).slice(0, change.period - 1),
     })
   }
 
@@ -326,8 +334,16 @@ function LiveScreen({
   }
 
   async function undo() {
-    const undone = await repo.undoLastAction(match.id)
-    flash(undone ? 'Laatste actie ongedaan gemaakt' : 'Niets om ongedaan te maken', !undone)
+    if (finished) return
+    const undone = await repo.undoLast(match.id)
+    flash(
+      undone === 'timeout'
+        ? 'Timeout ongedaan gemaakt'
+        : undone
+          ? 'Laatste actie ongedaan gemaakt'
+          : 'Niets om ongedaan te maken',
+      !undone,
+    )
   }
 
   async function finishMatch() {
@@ -470,18 +486,22 @@ function LiveScreen({
       className="live-root fixed inset-x-0 bottom-0 top-14 z-10 overflow-y-auto text-white"
       style={{ background: '#2a2c30', fontFamily: 'system-ui, sans-serif' }}
     >
-      <div className="mx-auto grid min-h-full max-w-[1440px] gap-3 p-3 lg:h-full lg:grid-cols-[15rem_minmax(0,1fr)_17rem_minmax(0,1fr)_14rem_13rem] lg:grid-rows-[1fr_auto]">
+      {/* Three layouts: narrow (two button columns, panels below), tablet landscape from 1024px
+          (history + buttons fill the screen, panels below), wide from 1280px (all six columns). */}
+      <div className="mx-auto grid min-h-full max-w-[1440px] grid-cols-2 content-start gap-3 p-3 lg:grid-cols-[12rem_minmax(0,1fr)_15rem_minmax(0,1fr)] lg:grid-rows-[minmax(34rem,calc(100dvh-9.25rem))_auto_auto] xl:h-full xl:grid-cols-[13rem_minmax(0,1fr)_15rem_minmax(0,1fr)_13rem_12rem] xl:grid-rows-[minmax(0,1fr)_auto]">
         {/* Far left: history of the actions */}
-        <LiveHistory
-          match={match}
-          actions={actions}
-          players={players}
-          colorOf={(id) => (id === match.homeTeamId ? homeColor : awayColor)}
-          teamLabel={(id) => shortName(teamOf(id))}
-        />
+        <div className="order-5 col-span-2 flex max-h-96 min-h-0 min-w-0 flex-col lg:order-1 lg:col-span-1 lg:max-h-none">
+          <LiveHistory
+            match={match}
+            actions={actions}
+            players={players}
+            colorOf={(id) => (id === match.homeTeamId ? homeColor : awayColor)}
+            teamLabel={(id) => shortName(teamOf(id))}
+          />
+        </div>
 
         {/* Left: clock and the buttons of our own team */}
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="order-2 flex min-h-0 min-w-0 flex-col gap-3">
           <button
             type="button"
             onClick={toggleClock}
@@ -498,9 +518,9 @@ function LiveScreen({
           </div>
         </div>
 
-        {/* Middle: score, half, running suspensions */}
-        <div className="flex min-h-0 flex-col gap-3">
-          <section className="rounded-2xl bg-black/30 p-3 text-center" aria-label="Stand">
+        {/* Middle: score, half, running suspensions (on a narrow screen the score goes on top) */}
+        <div className="contents lg:order-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-3">
+          <section className="order-1 col-span-2 rounded-2xl bg-black/30 p-3 text-center lg:order-none" aria-label="Stand">
             <h2 className="text-xs font-bold uppercase tracking-widest text-white/60">Stand</h2>
             <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-x-2">
               <span
@@ -538,6 +558,7 @@ function LiveScreen({
             )}
           </section>
 
+          <div className="order-3 col-span-2 flex min-h-0 flex-col gap-3 lg:order-none lg:flex-1">
           <div className="flex items-center justify-between rounded-xl bg-black/25 p-1" aria-label="Helft">
             <button
               type="button"
@@ -563,7 +584,8 @@ function LiveScreen({
           <button
             type="button"
             onClick={() => void undo()}
-            className="min-h-14 rounded-xl border border-white/30 px-3 text-base font-bold hover:bg-white/10"
+            disabled={finished}
+            className="min-h-14 rounded-xl border border-white/30 px-3 text-base font-bold hover:bg-white/10 disabled:opacity-30"
           >
             Ongedaan maken
           </button>
@@ -592,10 +614,11 @@ function LiveScreen({
           >
             Tweede scherm: {second.status === 'verbonden' ? '● verbonden' : second.status === 'uit' ? 'uit' : second.status === 'verbinden' ? 'verbinden…' : '✖ niet verbonden'}
           </button>
+          </div>
         </div>
 
         {/* Right: the opponent, same layout as the left side */}
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="order-2 flex min-h-0 min-w-0 flex-col gap-3 lg:order-4">
           <button
             type="button"
             disabled={finished}
@@ -621,7 +644,7 @@ function LiveScreen({
         </div>
 
         {/* Right: top scorers */}
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="order-6 flex max-h-96 min-h-0 min-w-0 flex-col gap-3 lg:order-7 lg:col-span-2 xl:order-5 xl:col-span-1 xl:max-h-none">
           <ScorersPanel
             opponent={topScorerRows(actions, oppId)}
             own={topScorerRows(actions, ownId)}
@@ -632,7 +655,7 @@ function LiveScreen({
         </div>
 
         {/* Far right: mistakes and cards per player, next to the top scorers */}
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="order-6 flex max-h-96 min-h-0 min-w-0 flex-col gap-3 lg:order-7 lg:col-span-2 xl:order-6 xl:col-span-1 xl:max-h-none">
           <FoulsPanel
             opponent={foulCardRows(actions, oppId)}
             own={foulCardRows(actions, ownId)}
@@ -643,7 +666,7 @@ function LiveScreen({
         </div>
 
         {/* Bottom: one row from the history to the stats panel: cards, 2 minutes, ending the match */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:col-span-6">
+        <div className="order-4 col-span-2 grid grid-cols-2 gap-2 sm:grid-cols-5 lg:order-6 lg:col-span-4 xl:order-7 xl:col-span-6">
           <PadButton
             color="#eab308"
             textColor="#111"

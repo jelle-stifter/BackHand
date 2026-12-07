@@ -186,7 +186,7 @@ export default function SeasonPage() {
                 />
                 <SummaryCard
                   label="Gemiddeld per wedstrijd"
-                  value={`${(versus.for / Math.max(selected.length, 1)).toFixed(1)} – ${(versus.against / Math.max(selected.length, 1)).toFixed(1)}`}
+                  value={`${(versus.for / Math.max(selected.length, 1)).toFixed(1).replace('.', ',')} – ${(versus.against / Math.max(selected.length, 1)).toFixed(1).replace('.', ',')}`}
                 />
               </>
             )}

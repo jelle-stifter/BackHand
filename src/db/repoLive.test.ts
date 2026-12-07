@@ -193,6 +193,6 @@ describe('skipped fields and timeouts', () => {
     await repo.addTimeout(s.m.id, { teamId: s.h.id, clockMs: 120_000, period: 1 })
     const m = await db.matches.get(s.m.id)
     expect(m?.timeouts?.filter((t) => t.teamId === s.h.id)).toHaveLength(2)
-    expect(m?.timeouts?.[1]).toEqual({ teamId: s.a.id, clockMs: 90_000, period: 1 })
+    expect(m?.timeouts?.[1]).toMatchObject({ teamId: s.a.id, clockMs: 90_000, period: 1 })
   })
 })

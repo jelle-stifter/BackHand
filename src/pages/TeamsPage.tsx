@@ -3,8 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import { repo } from '../db/repo'
 import { parseRoster } from '../lib/roster'
+import { hasOnlineTeams } from '../lib/membershipCache'
 import { STAFF_ROLES, addStaff, removeStaff, updateStaff } from '../lib/prep'
 import type { Player, Team } from '../types'
+
+async function assertFreeTeamName(name: string, exceptId?: string) {
+  const wanted = name.toLowerCase()
+  const clash = await db.teams.filter((t) => t.id !== exceptId && t.name.trim().toLowerCase() === wanted).count()
+  if (clash > 0) throw new Error(`Er is al een team met de naam "${name}".`)
+}
 
 function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : 'Er ging iets mis'
@@ -30,6 +37,7 @@ export default function TeamsPage() {
     const name = newName.trim()
     if (!name) return
     await run(async () => {
+      await assertFreeTeamName(name)
       const team = await repo.addTeam(name)
       setNewName('')
       setSelectedId(team.id)
@@ -48,6 +56,7 @@ export default function TeamsPage() {
           <input
             className="field min-w-0 flex-1"
             placeholder="Nieuw team"
+            maxLength={40}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             aria-label="Naam nieuw team"
@@ -60,7 +69,7 @@ export default function TeamsPage() {
           {teams?.map((t) => (
             <li key={t.id}>
               <button
-                className="btn w-full text-left"
+                className="btn w-full text-left [overflow-wrap:anywhere]"
                 aria-current={t.id === selectedId ? 'true' : undefined}
                 style={
                   t.id === selectedId
@@ -135,10 +144,17 @@ function TeamDetail({
           <input
             className="field"
             value={teamName}
+            maxLength={40}
             onChange={(e) => setTeamName(e.target.value)}
             onBlur={() => {
               const n = teamName.trim()
-              if (n && n !== name) void run(() => repo.renameTeam(teamId, n))
+              if (n && n !== name)
+                void run(async () => {
+                  await assertFreeTeamName(n, teamId)
+                  await repo.renameTeam(teamId, n)
+                }).then(async () =>
+                  setTeamName((await db.teams.get(teamId))?.name ?? name),
+                )
               else setTeamName(name)
             }}
           />
@@ -168,7 +184,7 @@ function TeamDetail({
                 u.actions > 0 && `${u.actions} actie(s)`,
               ].filter(Boolean)
               const warning = has.length
-                ? `Dit team heeft ${has.join(', ')}. Alles wordt definitief verwijderd, ook online. Ben je zeker?`
+                ? `Dit team heeft ${has.join(', ')}. Alles wordt definitief verwijderd${hasOnlineTeams() ? ', ook online' : ''}. Ben je zeker?`
                 : `Team "${name}" verwijderen? Ben je zeker?`
               if (!confirm(warning)) return
               await repo.deleteTeam(teamId)
@@ -308,11 +324,12 @@ function PlayerRow({ player, run }: { player: Player; run: Run }) {
           aria-label={`Rugnummer ${player.name}`}
           onChange={(e) => setNum(e.target.value)}
           onBlur={() => {
-            const n = Number(num)
-            if (!Number.isInteger(n) || n < 0 || n === player.number)
-              setNum(String(player.number))
-            else
-              void save({ number: n }).then(() => setNum(String(player.number)))
+            const n = num.trim() === '' ? NaN : Number(num)
+            if (n === player.number) return setNum(String(player.number))
+            // Show what is really stored: the new number, or the old one when refused.
+            void save({ number: n }).then(async () =>
+              setNum(String((await db.players.get(player.id))?.number ?? player.number)),
+            )
           }}
         />
       </td>
@@ -377,7 +394,10 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
     e.preventDefault()
     const number = Number(num)
     const name = nm.trim()
-    if (!name || num === '' || !Number.isInteger(number) || number < 0) return
+    if (!name || num === '')
+      return run(async () => {
+        throw new Error('Vul een rugnummer en een naam in.')
+      })
     await run(async () => {
       await repo.addPlayer({
         teamId,

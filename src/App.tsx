@@ -156,6 +156,13 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      if (
+                        sync.pending > 0 &&
+                        !confirm(
+                          `${sync.pending} wijziging(en) zijn nog niet verzonden. Log je met een ander account in, dan worden ze niet geüpload. Toch uitloggen?`,
+                        )
+                      )
+                        return
                       // Forget the role on this device only when you log out on purpose.
                       saveMemberships(null, [])
                       void supabase?.auth.signOut()

@@ -13,7 +13,7 @@ import CompareBars from '../components/CompareBars'
 import ScoreFlow from '../components/ScoreFlow'
 import ScoreHero from '../components/ScoreHero'
 import { matchColors } from '../lib/teamColors'
-import { biggestLead, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
+import { biggestLead, leadText, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
 import { TotalsTable } from '../components/StatsTables'
 import { hasPosition } from '../lib/court'
 import { isShot } from '../lib/shots'
@@ -276,8 +276,7 @@ function StatsScreen({
             })
           )}
           <p className="mt-3 text-sm text-slate-600">
-            Grootste voorsprong: {teamName(match.homeTeamId)} +{lead.home},{' '}
-            {teamName(match.awayTeamId)} +{lead.away}.
+            {leadText(lead, teamName(match.homeTeamId), teamName(match.awayTeamId))}
           </p>
         </section>
       </div>

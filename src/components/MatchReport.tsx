@@ -2,7 +2,7 @@ import CompareBars from './CompareBars'
 import ScoreFlow from './ScoreFlow'
 import TeamHeat from './TeamHeat'
 import { FieldPlayersTable, KeepersTable } from './PlayerStatTables'
-import { biggestLead, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
+import { biggestLead, leadText, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
 import { hasPosition } from '../lib/court'
 import { isShot } from '../lib/shots'
 import { opponentTeamId, ownTeamId } from '../lib/ownTeam'
@@ -150,7 +150,7 @@ export default function MatchReport({
             />
           </div>
           <p className="report-note">
-            Grootste voorsprong: {teamName(match.homeTeamId)} +{lead.home}, {teamName(match.awayTeamId)} +{lead.away}.
+            {leadText(lead, teamName(match.homeTeamId), teamName(match.awayTeamId))}
           </p>
         </div>
 

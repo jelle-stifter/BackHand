@@ -152,7 +152,7 @@ export default function AccountPage() {
           </h3>
           <p className="mb-3 text-sm text-slate-600">
             Haal de teams, spelers, wedstrijden en acties op die je mag zien. Coach en assistent:
-            dit overschrijft lokale wijzigingen van dezelfde wedstrijden, upload dus eerst.
+            wijzigingen die nog niet verzonden zijn, blijven staan.
           </p>
           <button
             type="button"
@@ -348,7 +348,9 @@ function TeamCard({
     setResult('')
     try {
       const r = await pushTeam(m.teamId, onlineIds)
-      setResult(`Geüpload: ${r.players} spelers, ${r.matches} wedstrijden, ${r.actions} acties`)
+      setResult(
+        `Klaar: wat nog niet online stond is toegevoegd (${r.players} spelers, ${r.matches} wedstrijden, ${r.actions} acties op dit apparaat)`,
+      )
     } catch (e) {
       setError(errorMessage(e))
     } finally {

@@ -54,7 +54,7 @@ export default function LiveHistory({
   }
 
   return (
-    <aside className="flex min-h-0 flex-col rounded-xl bg-black/25 p-2" aria-label="Actiegeschiedenis">
+    <aside className="flex min-h-0 flex-1 flex-col rounded-xl bg-black/25 p-2" aria-label="Actiegeschiedenis">
       <h3 className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">Geschiedenis</h3>
       {rows.length === 0 ? (
         <p className="px-1 text-sm text-white/50">Nog geen acties</p>

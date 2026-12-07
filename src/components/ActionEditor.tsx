@@ -36,6 +36,8 @@ export default function ActionEditor({
     action.assistId ?? (action.todo?.includes('assist') ? '' : '-'),
   )
   const [position, setPosition] = useState<PositionCode | ''>(action.position ?? '')
+  const [fouledId, setFouledId] = useState(action.fouledId ?? '')
+  const [foulerId, setFoulerId] = useState(action.foulerId ?? '')
   const [error, setError] = useState('')
 
   const mine = players.filter((p) => p.teamId === action.teamId).sort((a, b) => a.number - b.number)
@@ -44,6 +46,9 @@ export default function ActionEditor({
   const label = (p: Player) => `#${p.number} ${p.name}`
   const faced = KEEPER_FACED_TYPES.includes(type)
   const isStaff = Boolean(action.staffId)
+  const hasFoul =
+    type.startsWith('penalty_') &&
+    Boolean(action.fouledId || action.foulerId || action.todo?.includes('fouled') || action.todo?.includes('fouler'))
   // Only goals of our own team have an assist (unless one is stored or was skipped).
   const hasAssist =
     type === 'goal' &&
@@ -56,7 +61,15 @@ export default function ActionEditor({
         playerId,
         ...(faced ? { goalkeeperId: keeperId } : {}),
         ...(SHOOTER_TYPES.includes(action.type) ? { shooterId: shooterId || undefined } : {}),
-        ...(POSITION_TYPES.includes(type) && position ? { position } : {}),
+        // "Geen" removes a stored position, and with it the spot on the court.
+        ...(POSITION_TYPES.includes(type)
+          ? position
+            ? { position }
+            : action.position
+              ? { position: undefined, x: undefined, y: undefined }
+              : {}
+          : {}),
+        ...(hasFoul ? { fouledId: fouledId || undefined, foulerId: foulerId || undefined } : {}),
         ...(hasAssist
           ? {
               assistId: assist === '' || assist === '-' ? undefined : assist,
@@ -139,6 +152,32 @@ export default function ActionEditor({
               ))}
             </select>
           </label>
+        )}
+        {hasFoul && (
+          <>
+            <label className={lbl}>
+              Fout op
+              <select className={field} value={fouledId} onChange={(e) => setFouledId(e.target.value)}>
+                <option value="">Nog invullen</option>
+                {mine.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {label(p)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={lbl}>
+              Fout door
+              <select className={field} value={foulerId} onChange={(e) => setFoulerId(e.target.value)}>
+                <option value="">Nog invullen</option>
+                {opposing.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {label(p)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
         )}
         {hasAssist && (
           <label className={lbl}>

@@ -21,6 +21,11 @@ const uid = () => crypto.randomUUID()
 
 export function createRepo(db: PivotalDB = defaultDb) {
   // Shirt numbers must be unique per team: keyboard entry selects by number.
+  const assertValidNumber = (number: number) => {
+    if (!Number.isInteger(number) || number < 0 || number > 99)
+      throw new Error('Rugnummer moet tussen 0 en 99 liggen.')
+  }
+
   async function assertFreeNumber(
     teamId: string,
     number: number,
@@ -124,6 +129,7 @@ export function createRepo(db: PivotalDB = defaultDb) {
 
     // Players
     async addPlayer(p: Omit<Player, 'id' | 'schemaVersion'>): Promise<Player> {
+      assertValidNumber(p.number)
       await assertFreeNumber(p.teamId, p.number)
       const player: Player = { ...withPosition(p), id: uid(), schemaVersion: SCHEMA_VERSION }
       await db.players.add(player)
@@ -132,6 +138,7 @@ export function createRepo(db: PivotalDB = defaultDb) {
     async updatePlayer(id: string, patch: Partial<Omit<Player, 'id'>>) {
       const current = await db.players.get(id)
       if (!current) throw new Error('Speler niet gevonden')
+      if (patch.number !== undefined && patch.number !== current.number) assertValidNumber(patch.number)
       await assertFreeNumber(
         patch.teamId ?? current.teamId,
         patch.number ?? current.number,
@@ -140,7 +147,9 @@ export function createRepo(db: PivotalDB = defaultDb) {
       await db.players.update(id, withPosition(patch))
     },
     async deletePlayer(id: string) {
-      const used = await db.actions.where('playerId').equals(id).count()
+      const used = await db.actions
+        .filter((a) => [a.playerId, a.assistId, a.shooterId, a.goalkeeperId, a.fouledId, a.foulerId].includes(id))
+        .count()
       if (used > 0) throw new Error('Speler heeft acties in een wedstrijd')
       await db.players.delete(id)
     },
@@ -193,7 +202,9 @@ export function createRepo(db: PivotalDB = defaultDb) {
       await db.transaction('rw', db.matches, async () => {
         const m = await db.matches.get(matchId)
         if (!m) throw new Error('Wedstrijd niet gevonden')
-        await db.matches.update(matchId, { timeouts: [...(m.timeouts ?? []), timeout] })
+        await db.matches.update(matchId, {
+          timeouts: [...(m.timeouts ?? []), { createdAt: Date.now(), ...timeout }],
+        })
       })
     },
     async deleteMatch(id: string) {
@@ -286,6 +297,8 @@ export function createRepo(db: PivotalDB = defaultDb) {
           | 'shooterId'
           | 'assistId'
           | 'todo'
+          | 'fouledId'
+          | 'foulerId'
           | 'x'
           | 'y'
           | 'bounce'
@@ -347,6 +360,19 @@ export function createRepo(db: PivotalDB = defaultDb) {
         : [last.id]
       await db.actions.bulkDelete(ids)
       return last
+    },
+    /** "Ongedaan maken": removes what was done last, an action (group) or a timeout. */
+    async undoLast(matchId: string): Promise<'action' | 'timeout' | undefined> {
+      const match = await db.matches.get(matchId)
+      const timeouts = match?.timeouts ?? []
+      const timeout = timeouts[timeouts.length - 1]
+      const actions = await db.actions.where('matchId').equals(matchId).toArray()
+      const lastAction = Math.max(0, ...actions.map((a) => a.createdAt))
+      if (timeout && (timeout.createdAt ?? 0) >= lastAction) {
+        await db.matches.update(matchId, { timeouts: timeouts.slice(0, -1) })
+        return 'timeout'
+      }
+      return (await this.undoLastAction(matchId)) ? 'action' : undefined
     },
   }
 }

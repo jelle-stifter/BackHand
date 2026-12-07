@@ -13,6 +13,7 @@ import LiveLink from '../components/LiveLink'
 import { useMemberships } from '../hooks/useAccess'
 import { matchAccess } from '../lib/access'
 import { ownTeamId } from '../lib/ownTeam'
+import { hasOnlineTeams } from '../lib/membershipCache'
 
 function formatDate(iso: string) {
   const [y, m, d] = iso.split('-')
@@ -99,7 +100,7 @@ export default function HomePage() {
       const summary = `${n(backup.teams.length, 'team', 'teams')}, ${n(backup.matches.length, 'wedstrijd', 'wedstrijden')}, ${n(backup.actions.length, 'actie', 'acties')}`
       if (
         !confirm(
-          `Back-up terugzetten (${summary})?\n\nAlle huidige gegevens in deze browser worden vervangen.`,
+          `Back-up terugzetten (${summary})?\n\nAlle huidige gegevens in deze browser worden vervangen.${hasOnlineTeams() ? ' Online wordt niets verwijderd, maar gegevens uit de back-up overschrijven wel de online versie.' : ''}`,
         )
       )
         return
@@ -139,7 +140,7 @@ export default function HomePage() {
           <ol className="mt-4 grid gap-4 sm:grid-cols-3">
             {[
               ['1', 'Teams en spelers', 'Voeg je team, de tegenstander en de spelers toe.', '#/teams', 'Naar Teams'],
-              ['2', 'Wedstrijd aanmaken', 'Kies thuis, uit, datum en 2 helften of 3 derden.', '#/matches', 'Naar Wedstrijden'],
+              ['2', 'Wedstrijd aanmaken', 'Kies thuis, uit, datum en tijd.', '#/matches', 'Naar Wedstrijden'],
               ['3', 'Live registreren', 'Toets rugnummer en actie, en klik de plek op het veld.', '#/matches', 'Starten'],
             ].map(([n, title, text, href, cta]) => (
               <li key={n} className="tile flex flex-col">

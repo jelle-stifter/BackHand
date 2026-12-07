@@ -516,3 +516,54 @@ UPDATE 6 DECEMBER 2026 - Tweede scherm zonder certificaat (gewone http)
 - Getest: tsc, 341 unit tests, poc-test 45/45 (http, ws over http), build; in de browser verbindt de app via ws (knop: verbonden). Niet getest: iPad/Safari via http,
   Mac-scripts, Windows-firewall voor poort 8080 (regel moet nog gezet worden: netsh advfirewall firewall add rule name="poc-ipad 8080" dir=in action=allow protocol=TCP localport=8080 profile=any, als beheerder).
 - Open: de Pi-opstart gebruikt nog https/8443 en blijft werken zolang certs bestaan; Safari toont "Niet beveiligd" bij http (normaal).
+
+
+UPDATE 7 DECEMBER 2026 - Testronde (/app-tester): alleen testen, GEEN code aangepast
+- Wat: app getest op localhost:5173 in een aparte testbrowser (Playwright) en code gelezen. 42 punten: 25 bugs, 17 gebruiksgemak.
+  341 unit tests slagen. Niet gebouwd (niets gewijzigd).
+- KRITIEK: (1) live-scherm onbruikbaar op 1024-1180 px breed (knoppen 16-34 px, tekst door elkaar); (2) telefoon/staand:
+  knoppen staan onder de hele geschiedenis; (3) sync-risico's uit REVIEW.txt 1.1-1.5 staan nog in de code (niet opnieuw getest).
+- HOOG: rugnummer wijzigen springt/draait terug; ongeldig nummer (500, 999) wordt opgeslagen; Ongedaan maken na timeout wist
+  een eerdere actie (timeout niet te verwijderen); helft +/- zet klok op 30:00 zonder vraag; seizoen telt assists uit
+  live niet; speler met assist is te verwijderen; positie leegmaken in Actie aanpassen doet niets; wedstrijd niet te
+  bewerken; team/tijd/helft van een actie niet te corrigeren.
+- MIDDEL: zoekveld blijft staan bij volgende stap; Ongedaan maken werkt op beeindigde wedstrijd; ongeldige nieuwe speler
+  zonder melding; "?"-rij in seizoen; "Technische fout" telt ook passfout/balverlies; bij 7m overgeslagen fout-speler niet in
+  Nog invullen; tweede scherm zonder beveiliging; tweede scherm weigert rugnummer 0 stil; dubbele teamnamen; lange namen
+  breken layout; rapport print 3 pagina's i.p.v. 2; rode kaart-speler nog kiesbaar; Voorbereiding dicht na start; menu op
+  telefoon; klok telt af maar geschiedenis telt op; dialogen niet met Escape; import-feedback; back-up terugzetten met 1 OK;
+  verschillende namen voor dezelfde actie.
+- LAAG: tekst "3 derden"; "HVM speelt" vast; "ook online" zonder account; punt/komma; "+0"; kolom Indeling; demo niet
+  afgerond; melding over knop; as scoreverloop; brede seizoentabel; geen h1.
+- Niet getest: inloggen/Supabase/sync, offline/PWA-installatie, echt tablet/iPad/Pi, aanraaktekenen.
+- Bijwerking: tweede-scherm-server stond aan; 3 testmeldingen (#7) staan in poc-ipad/data/goals.jsonl. Testbrowser-data is
+  gewist door de test van back-up terugzetten en daarna opnieuw met demo gevuld (eigen Chrome-data niet aangeraakt).
+- Screenshots: .playwright-mcp/ (niet in git). Kaart/stick niet bijgewerkt (niets gewijzigd).
+
+
+UPDATE 7 DECEMBER 2026 (2) - Bugs uit de testronde opgelost
+- Waarom: Jelle vroeg alle bugs te fixen. Gebruiksgemak-punten zijn NIET aangepakt.
+- Live-scherm: drie indelingen (smal: knoppen eerst, panelen eronder; vanaf 1024 px: geschiedenis + knoppen vullen
+  het scherm, topscorers/fouten eronder; vanaf 1280 px: alle zes kolommen, iets smallere zijkolommen).
+- Rugnummer: wijzigen blijft staan, alleen 0-99, melding bij ongeldige/lege nieuwe speler.
+- Ongedaan maken haalt nu ook een timeout weg als die het laatst kwam; uit bij een beeindigde wedstrijd.
+- Helft wisselen bewaart de klok per helft (Match.periodClock) en vraagt eerst als de klok loopt.
+- Seizoen telt assists, geen "?"-rij; speler met assist/schutter/keeper/fout is niet te verwijderen.
+- Positie leegmaken werkt; 7m overgeslagen foutspelers staan in Nog invullen en zijn in te vullen.
+- Zoekveld leeg bij elke stap; dubbele teamnamen geweigerd (alleen op Teams-pagina), max 40 tekens, lange namen breken af.
+- Rapport print weer 2 pagina's (Schotbeelden alleen op scherm) en wacht op de spelers.
+- Teksten: "3 derden" weg, "ook online" alleen met online team, voorsprong +0 weg, komma als decimaalteken.
+- Sync: "Upload naar online" voegt alleen toe (wist/overschrijft niets meer); back-up terugzetten wist niets online;
+  wijzigingen tijdens uitgelogd zijn komen in de wachtrij; waarschuwing bij uitloggen met wachtrij; wachtrij van een
+  ander account wordt niet geupload.
+- Tweede scherm (poc-ipad/server.js): alleen de laptop zelf mag doelpunten insturen; rugnummer 0 uit de app mag.
+  Server moet opnieuw gestart worden om dit te gebruiken.
+- Bestanden: src (LivePage, TeamsPage, SheetPage, ActionEditor, FlowSheet, repo, schema, backup, sync, syncEngine,
+  membershipCache, season, clock, history, flows, analysis, types e.a.), nieuw src/lib/bugfixes.test.ts, poc-ipad/server.js,
+  app/site (nieuwe build).
+- Getest: build, 349 unit tests, poc-test 45/45, in de testbrowser: live-scherm op 390-1440 px, rugnummers, timeout,
+  helftklok, 7m Nog invullen, rapport-PDF 2 pagina's. Niet getest: sync tegen Supabase, echte tablet/iPad/Pi.
+- Niet opgelost: (a) verwijderingen komen niet aan op andere coach-apparaten (REVIEW 1.3, vraagt SQL-aanpassing en test
+  met twee apparaten); (b) tweede scherm: meekijken vanaf het netwerk kan nog (koppelcode breekt de Pi-autostart,
+  besluit Jelle); (c) label "Technische fout" telt ook passfout/balverlies: eerder bewust zo gekozen, niet gewijzigd.
+- Kaart/stick (E:/F:) niet aanwezig, niet bijgewerkt. BackHand-Test niet bijgewerkt.

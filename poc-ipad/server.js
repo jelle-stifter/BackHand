@@ -31,6 +31,7 @@ const FILES = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 }
 
+const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
 const ID_RE = /^[a-z0-9-]{8,64}$/
 
 const num3 = (n) => Math.round(n * 1000) / 1000
@@ -95,6 +96,11 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
         socket.destroy()
         return
       }
+      // Alleen de laptop zelf mag doelpunten insturen; vanaf het netwerk kan niemand nepmeldingen sturen.
+      if (role === 'laptop' && !LOOPBACK.includes(req.socket.remoteAddress)) {
+        socket.destroy()
+        return
+      }
       wss.handleUpgrade(req, socket, head, (ws) => {
         ws.role = role
         wss.emit('connection', ws)
@@ -137,7 +143,7 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
 
       if (m.t === 'goal' && ws.role === 'laptop') {
         const number = Number(m.number)
-        if (!Number.isInteger(number) || number < 1 || number > 99) return send(ws, { t: 'nack', id: m.id })
+        if (!Number.isInteger(number) || number < (m.kind === 'doel' ? 0 : 1) || number > 99) return send(ws, { t: 'nack', id: m.id })
         const ts = Number.isFinite(m.ts) && Math.abs(m.ts - Date.now()) < 7 * 24 * 3600e3 ? m.ts : Date.now()
         const kind = m.kind === 'doel' ? 'doel' : undefined
         const init = kind && m.init && cleanPoint(m.init.shooter) ? { shooter: cleanPoint(m.init.shooter) } : undefined

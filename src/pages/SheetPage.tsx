@@ -24,7 +24,7 @@ export default function SheetPage({ matchId }: { matchId: string }) {
             .where('teamId')
             .anyOf(match.homeTeamId, match.awayTeamId)
             .toArray()
-        : [],
+        : undefined,
     [match?.homeTeamId, match?.awayTeamId],
   )
   const actions = useLiveQuery(
@@ -32,7 +32,7 @@ export default function SheetPage({ matchId }: { matchId: string }) {
     [matchId],
   )
 
-  if (matches === undefined || !teams || !players || !actions) return null
+  if (matches === undefined || !teams || !actions) return null
   if (!match)
     return (
       <div className="card">
@@ -44,6 +44,9 @@ export default function SheetPage({ matchId }: { matchId: string }) {
         </p>
       </div>
     )
+
+  // Wait for the players: otherwise a quick print shows "?" and empty tables.
+  if (!players) return null
 
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? '?'
 
@@ -60,15 +63,16 @@ export default function SheetPage({ matchId }: { matchId: string }) {
 
       <MatchReport match={match} teams={teams} players={players} actions={actions} />
 
-      <ShotOverview
-        shots={shotRecords(actions, players)}
-        players={players}
-        teamName={teamName}
-        teamIds={[match.homeTeamId, match.awayTeamId]}
-        title="Schotbeelden"
-      />
-
+      {/* On screen only: the printed report is exactly two A4 pages. */}
       <div className="no-print space-y-6">
+        <ShotOverview
+          shots={shotRecords(actions, players)}
+          players={players}
+          teamName={teamName}
+          teamIds={[match.homeTeamId, match.awayTeamId]}
+          title="Schotbeelden"
+        />
+
         <TodoSection match={match} actions={actions} players={players} teamName={teamName} />
 
         <KeeperGoalSection actions={actions} players={players} />

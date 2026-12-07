@@ -1,4 +1,5 @@
-import type { PivotalDB } from './schema'
+import Dexie from 'dexie'
+import { keepServerTransactions, type PivotalDB } from './schema'
 import { SCHEMA_VERSION, type Action, type Match, type Player, type Team } from '../types'
 
 export interface Backup {
@@ -72,6 +73,7 @@ export function parseBackup(text: string): Backup {
 /** Replaces everything in the database with the backup, atomically. */
 export async function restoreBackup(db: PivotalDB, backup: Backup) {
   await db.transaction('rw', db.teams, db.players, db.matches, db.actions, async () => {
+    keepServerTransactions.add(Dexie.currentTransaction as object)
     await Promise.all([
       db.teams.clear(),
       db.players.clear(),

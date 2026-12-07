@@ -12,6 +12,11 @@ export interface CachedMemberships {
   list: Membership[]
 }
 
+/** Account that has online teams on this device; stays after logging out. */
+const OWNER_KEY = 'backhand.onlineOwner'
+/** Set when another account with online teams logs in: the old upload queue is not theirs. */
+const DROP_KEY = 'backhand.dropQueue'
+
 const EMPTY: CachedMemberships = { uid: null, list: [] }
 
 export function loadMemberships(): CachedMemberships {
@@ -25,7 +30,31 @@ export function loadMemberships(): CachedMemberships {
   }
 }
 
+function rememberOwner(uid: string, list: Membership[]) {
+  try {
+    const owner = globalThis.localStorage?.getItem(OWNER_KEY)
+    if (list.some((m) => m.status === 'approved')) {
+      if (owner && owner !== uid) globalThis.localStorage?.setItem(DROP_KEY, '1')
+      globalThis.localStorage?.setItem(OWNER_KEY, uid)
+    } else if (owner === uid) globalThis.localStorage?.removeItem(OWNER_KEY)
+  } catch {
+    // Storage blocked: nothing to remember.
+  }
+}
+
+/** True once after another account took over this device. */
+export function takeDropQueue(): boolean {
+  try {
+    if (!globalThis.localStorage?.getItem(DROP_KEY)) return false
+    globalThis.localStorage.removeItem(DROP_KEY)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function saveMemberships(uid: string | null, list: Membership[]) {
+  if (uid !== null) rememberOwner(uid, list)
   // Unchanged: do not wake every screen up again.
   if (JSON.stringify(loadMemberships()) === JSON.stringify(uid === null ? EMPTY : { uid, list })) return
   try {
@@ -37,7 +66,15 @@ export function saveMemberships(uid: string | null, list: Membership[]) {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(MEMBERSHIPS_EVENT))
 }
 
-/** True when this device has at least one approved online team. */
+/**
+ * True when this device has at least one approved online team, also while
+ * logged out: those changes are queued and uploaded after logging in again.
+ */
 export function hasOnlineTeams(): boolean {
-  return loadMemberships().list.some((m) => m.status === 'approved')
+  if (loadMemberships().list.some((m) => m.status === 'approved')) return true
+  try {
+    return Boolean(globalThis.localStorage?.getItem(OWNER_KEY))
+  } catch {
+    return false
+  }
 }

@@ -162,3 +162,8 @@ Open punten
 - Het live-scherm is wel in de browser bekeken (1440x820 en telefoonbreedte) maar
   nog niet op een echt tablet of met twee apparaten tegelijk getest.
 - Pushen en deployen naar Netlify is nog niet gedaan.
+
+Sync-afspraken (7 december 2026)
+- "Upload naar online" voegt alleen toe; wissen en wijzigen loopt via de automatische sync.
+- Back-up terugzetten verwijdert nooit online gegevens.
+- Een apparaat met een online team blijft wijzigingen in de wachtrij zetten, ook uitgelogd.

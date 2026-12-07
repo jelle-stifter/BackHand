@@ -157,7 +157,7 @@ export interface Scorer {
 export function topScorers(actions: Action[], limit = 5): Scorer[] {
   const map = new Map<string, Scorer>()
   for (const a of actions) {
-    if (!SCORING_TYPES.includes(a.type)) continue
+    if (!SCORING_TYPES.includes(a.type) || !a.playerId) continue
     const s = map.get(a.playerId) ?? {
       playerId: a.playerId,
       goals: 0,
@@ -191,4 +191,13 @@ export function liveMatchIds(
     if (!finishedIds.has(id) && now - t >= 0 && now - t < LIVE_WINDOW_MS)
       live.add(id)
   return live
+}
+
+/** "Grootste voorsprong: ..." with only the teams that were ever ahead. */
+export function leadText(lead: BiggestLead, homeName: string, awayName: string): string {
+  const parts = [
+    lead.home > 0 && `${homeName} +${lead.home}`,
+    lead.away > 0 && `${awayName} +${lead.away}`,
+  ].filter(Boolean)
+  return parts.length ? `Grootste voorsprong: ${parts.join(', ')}.` : ''
 }

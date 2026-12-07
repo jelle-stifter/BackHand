@@ -153,7 +153,7 @@ export default function Court({
       </g>
 
       {goalLabels?.map((g) => {
-        const w = Math.min(19, Math.max(5, g.text.length * 0.95 + 2))
+        const w = Math.min(19, Math.max(5, Math.min(g.text.length, 18) * 0.95 + 2))
         const cx = g.side === 'l' ? -M / 2 - 0.2 : W + M / 2 + 0.2
         return (
           <g
@@ -169,7 +169,7 @@ export default function Court({
               fontWeight="700"
               fill={textOn(g.color)}
             >
-              {g.text}
+              {g.text.length > 18 ? `${g.text.slice(0, 17)}…` : g.text}
             </text>
           </g>
         )

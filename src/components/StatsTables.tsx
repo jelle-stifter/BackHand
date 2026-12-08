@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ACTION_META } from '../lib/actions'
 import {
   formatPercentage,
@@ -20,6 +21,9 @@ export interface TotalsRow {
   matches?: number
 }
 
+/** The columns that remain in the compact view. */
+const COMPACT_TYPES: string[] = ['goal', 'penalty_goal', 'shot', 'off_target', 'assist', 'save']
+
 export function TotalsTable({
   rows,
   labelHeader,
@@ -38,6 +42,7 @@ export function TotalsTable({
   /** Teams as columns and the statistics as rows: never needs horizontal scrolling. */
   compact?: boolean
 }) {
+  const [short, setShort] = useState(false)
   if (rows.length === 0)
     return <p className="py-4 text-slate-500">Geen gegevens.</p>
 
@@ -75,6 +80,8 @@ export function TotalsTable({
     )
   }
 
+  const shownTypes = short ? types.filter((t) => COMPACT_TYPES.includes(t)) : types
+
   const perMatch = (t: Totals, matches?: number) =>
     matches ? (totalGoals(t) / matches).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) : ''
 
@@ -83,7 +90,7 @@ export function TotalsTable({
       {showMatches && (
         <td className="text-right tabular-nums">{matches ?? ''}</td>
       )}
-      {types.map((type) => (
+      {shownTypes.map((type) => (
         <td key={type} className="text-right tabular-nums">
           {t[type]}
         </td>
@@ -100,20 +107,26 @@ export function TotalsTable({
 
   return (
     <div className="overflow-x-auto">
+      {types.length > 8 && (
+        <label className="no-print mb-2 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
+          Minder kolommen: alleen aanval en stops
+        </label>
+      )}
       <table className="table stats-table">
         <thead>
           <tr>
             <th>{labelHeader}</th>
             {showTeam && <th>Team</th>}
             {showMatches && <th className="text-right">Wedstr.</th>}
-            {types.map((t) => (
+            {shownTypes.map((t) => (
               <th key={t} className="text-right">
                 {ACTION_META[t].label}
               </th>
             ))}
-            <th className="text-right">Goals tot.</th>
+            <th className="text-right">Doelp. totaal</th>
             <th className="text-right">Schot%</th>
-            {showMatches && <th className="text-right">Goals/wedstr.</th>}
+            {showMatches && <th className="text-right">Doelp./wedstr.</th>}
           </tr>
         </thead>
         <tbody>
@@ -169,7 +182,7 @@ export function KeeperTable({ rows }: { rows: KeeperRow[] }) {
             <th>Keeper</th>
             <th>Team</th>
             <th className="text-right">Stops</th>
-            <th className="text-right">Tegengoals</th>
+            <th className="text-right">Tegendoelpunten</th>
             <th className="text-right">Stop%</th>
             <th className="text-right">7m gestopt</th>
             <th className="text-right">7m tegen</th>

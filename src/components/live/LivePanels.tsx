@@ -5,6 +5,7 @@ import { playerFoulActions, type FoulCardRow, type ScorerRow } from '../../lib/l
 import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
 import PlayerShotsDialog from './PlayerShotsDialog'
+import Overlay from '../Overlay'
 import type { Action, Player, Team } from '../../types'
 
 function ScorerList({
@@ -116,7 +117,7 @@ export function PenaltyList({
       className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-black/25 p-3"
       aria-label="Lopende 2-minutenstraffen"
     >
-      <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">2 minuten</h3>
+      <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">2 minuten <span className="font-normal normal-case tracking-normal">· gespeelde tijd</span></h3>
       {penalties.length === 0 ? (
         <p className="text-sm text-white/50">Geen lopende straffen</p>
       ) : (
@@ -233,17 +234,8 @@ function FoulDetail({
 }) {
   const kinds = [...new Set(actions.map((a) => a.type))]
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Fouten van speler"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Overlay label="Fouten van speler" onClose={onClose} backdropCloses>
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
         <div className="mb-3 flex items-center gap-2">
           <h2 className="flex-1 text-xl font-bold" style={{ borderLeft: `6px solid ${color}`, paddingLeft: '0.5rem' }}>
             #{player?.number ?? '?'} {player?.name ?? 'Onbekend'}
@@ -287,7 +279,7 @@ function FoulDetail({
           </>
         )}
       </div>
-    </div>
+    </Overlay>
   )
 }
 

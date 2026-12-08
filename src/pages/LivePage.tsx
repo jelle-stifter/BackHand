@@ -24,7 +24,7 @@ import {
   HALF_MS,
 } from '../lib/clock'
 import type { FlowSpec } from '../lib/flows'
-import { foulCardRows, matchStarted, topScorerRows } from '../lib/live'
+import { foulCardRows, topScorerRows } from '../lib/live'
 import { matchColors, textOn } from '../lib/teamColors'
 import {
   opponentTeamId,
@@ -37,6 +37,7 @@ import { score } from '../lib/stats'
 import { formatClock } from '../lib/time'
 import FlowSheet from '../components/live/FlowSheet'
 import MatchPrep from '../components/MatchPrep'
+import Overlay from '../components/Overlay'
 import { FoulsPanel, PenaltyList, ScorersPanel } from '../components/live/LivePanels'
 import LiveHistory from '../components/live/LiveHistory'
 import StatsPage from './StatsPage'
@@ -402,7 +403,7 @@ function LiveScreen({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <PadButton color={BUTTON_GREY} className="!text-xs sm:!text-sm" onClick={() => start(single('own', 'bad_pass'))}>
-                Pass fout
+                Passfout
               </PadButton>
               <PadButton color={BUTTON_GREY} className="!text-xs sm:!text-sm" onClick={() => start(single('own', 'technical_foul'))}>
                 Technische fout
@@ -483,7 +484,7 @@ function LiveScreen({
 
   return (
     <div
-      className="live-root fixed inset-x-0 bottom-0 top-14 z-10 overflow-y-auto text-white"
+      className="live-root fixed inset-x-0 bottom-0 top-[var(--header-h)] z-10 overflow-y-auto text-white"
       style={{ background: '#2a2c30', fontFamily: 'system-ui, sans-serif' }}
     >
       {/* Three layouts: narrow (two button columns, panels below), tablet landscape from 1024px
@@ -513,9 +514,9 @@ function LiveScreen({
             {clock.running ? 'Stop' : 'Start'}
           </button>
           {sideHeader(leftSide)}
-          <div className={`flex min-h-0 flex-1 flex-col ${buttonsLocked ? 'pointer-events-none opacity-60' : ''}`}>
+          <fieldset disabled={buttonsLocked} className={`m-0 flex min-h-0 flex-1 flex-col border-0 p-0 ${buttonsLocked ? 'opacity-40 grayscale' : ''}`}>
             {sideButtons(true, BUTTON_GREY)}
-          </div>
+          </fieldset>
         </div>
 
         {/* Middle: score, half, running suspensions (on a narrow screen the score goes on top) */}
@@ -597,7 +598,8 @@ function LiveScreen({
             colors={{ own: colors.own.main, opp: colors.opp.main }}
             ownTeamId={ownId}
           />
-          {!matchStarted(match, actions.length) && (
+          {/* Also after the start: a latecomer or an injury must be changeable. */}
+          {!finished && (
             <button
               type="button"
               onClick={() => setShowPrep(true)}
@@ -638,9 +640,9 @@ function LiveScreen({
             )}
           </button>
           {sideHeader(rightSide)}
-          <div className={`flex min-h-0 flex-1 flex-col ${buttonsLocked ? 'pointer-events-none opacity-60' : ''}`}>
+          <fieldset disabled={buttonsLocked} className={`m-0 flex min-h-0 flex-1 flex-col border-0 p-0 ${buttonsLocked ? 'opacity-40 grayscale' : ''}`}>
             {sideButtons(false, BUTTON_GREY)}
-          </div>
+          </fieldset>
         </div>
 
         {/* Right: top scorers */}
@@ -670,28 +672,32 @@ function LiveScreen({
           <PadButton
             color="#eab308"
             textColor="#111"
-            className={buttonsLocked ? 'pointer-events-none opacity-60' : ''}
+            disabled={buttonsLocked}
+            className={buttonsLocked ? 'grayscale' : ''}
             onClick={() => start({ kind: 'card', type: 'yellow_card' })}
           >
             Geel
           </PadButton>
           <PadButton
             color="#52525b"
-            className={buttonsLocked ? 'pointer-events-none opacity-60' : ''}
+            disabled={buttonsLocked}
+            className={buttonsLocked ? 'grayscale' : ''}
             onClick={() => start({ kind: 'card', type: 'suspension' })}
           >
             2 Min
           </PadButton>
           <PadButton
             color="#dc2626"
-            className={buttonsLocked ? 'pointer-events-none opacity-60' : ''}
+            disabled={buttonsLocked}
+            className={buttonsLocked ? 'grayscale' : ''}
             onClick={() => start({ kind: 'card', type: 'red_card' })}
           >
             Rood
           </PadButton>
           <PadButton
             color="#2563eb"
-            className={buttonsLocked ? 'pointer-events-none opacity-60' : ''}
+            disabled={buttonsLocked}
+            className={buttonsLocked ? 'grayscale' : ''}
             onClick={() => start({ kind: 'card', type: 'blue_card' })}
           >
             Blauw
@@ -710,7 +716,7 @@ function LiveScreen({
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-semibold shadow-lg ${
+        className={`pointer-events-none fixed top-16 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-semibold shadow-lg ${
           toast ? '' : 'hidden'
         }`}
         style={{ background: toast?.error ? '#7f1d1d' : '#374151', color: '#fff' }}
@@ -719,12 +725,7 @@ function LiveScreen({
       </div>
 
       {editClock && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Klok aanpassen"
-        >
+        <Overlay label="Klok aanpassen" onClose={() => setEditClock(null)}>
           <form
             className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl"
             onSubmit={(e) => {
@@ -774,16 +775,11 @@ function LiveScreen({
               </button>
             </div>
           </form>
-        </div>
+        </Overlay>
       )}
 
       {showPrep && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Voorbereiding"
-        >
+        <Overlay label="Voorbereiding" onClose={() => setShowPrep(false)}>
           <div className="max-h-full w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="page-title">Voorbereiding</h2>
@@ -793,7 +789,7 @@ function LiveScreen({
             </div>
             <MatchPrep match={match} />
           </div>
-        </div>
+        </Overlay>
       )}
 
       {flow && (

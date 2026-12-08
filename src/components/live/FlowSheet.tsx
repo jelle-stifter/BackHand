@@ -13,6 +13,7 @@ import {
   type FlowSpec,
   type Step,
 } from '../../lib/flows'
+import Overlay from '../Overlay'
 import { opponentTeamId, ownSide, ownTeamId, shortName } from '../../lib/ownTeam'
 import { POSITION_ROWS, positionLabel } from '../../lib/positions'
 import { validateOpponentInput } from '../../lib/prep'
@@ -23,6 +24,8 @@ interface Item {
   number?: number
   name: string
   sub?: string
+  /** Disqualified (red or blue card): still selectable, but clearly marked. */
+  out?: boolean
 }
 
 function flowTitle(spec: FlowSpec): string {
@@ -75,7 +78,7 @@ function ItemGrid({
         : i.name.toLowerCase().includes(text) || (i.sub ?? '').toLowerCase().includes(text),
   )
   const canAdd =
-    onAddNumber !== undefined && isNumber && !items.some((i) => i.number === Number(text))
+    onAddNumber !== undefined && isNumber && Number(text) <= 99 && !items.some((i) => i.number === Number(text))
   const first = shown.filter((i) => quick.includes(i.value))
   const rest = shown.filter((i) => !quick.includes(i.value))
 
@@ -84,7 +87,7 @@ function ItemGrid({
       key={i.value}
       type="button"
       onClick={() => onPick(i.value)}
-      className={`flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 text-left font-semibold hover:bg-white/20 active:bg-white/30 ${
+      className={`flex items-center gap-3 rounded-xl border ${i.out ? 'border-red-500 bg-red-900/40' : 'border-white/15 bg-white/10'} px-4 text-left font-semibold hover:bg-white/20 active:bg-white/30 ${
         big ? 'min-h-[96px] text-2xl' : 'min-h-[80px] text-xl'
       }`}
     >
@@ -197,12 +200,17 @@ export default function FlowSheet({
     players
       .filter((p) => p.teamId === id && !(id === ownId && match.absent?.[p.id]))
       .sort((a, b) => a.number - b.number)
+  const cardsOf = (playerId: string, type: 'yellow_card' | 'red_card' | 'blue_card') =>
+    actions.some((a) => a.type === type && a.playerId === playerId)
+  const outReason = (playerId: string) =>
+    cardsOf(playerId, 'red_card') ? 'Rode kaart' : cardsOf(playerId, 'blue_card') ? 'Blauwe kaart' : undefined
   const toItems = (list: Player[]): Item[] =>
     list.map((p) => ({
       value: p.id,
       number: p.number,
       name: p.name,
-      sub: p.isGoalkeeper ? 'Keeper' : undefined,
+      sub: outReason(p.id) ?? (p.isGoalkeeper ? 'Keeper' : undefined),
+      out: outReason(p.id) !== undefined,
     }))
 
   async function commit(a: Answers) {
@@ -238,14 +246,29 @@ export default function FlowSheet({
     }
   }
 
+  /** Warns for a disqualified player or a second yellow card; false = the coach changed their mind. */
+  function allowed(value: string): boolean {
+    if (!step || !['ownPlayer', 'oppPlayer', 'ownKeeper', 'person'].includes(step.kind)) return true
+    const playerId = value.replace(/^p:/, '')
+    const p = players.find((x) => x.id === playerId)
+    if (!p) return true
+    const reason = outReason(playerId)
+    if (reason) return confirm(`#${p.number} ${p.name} heeft al een ${reason.toLowerCase()}. Toch kiezen?`)
+    if (spec.kind === 'card' && spec.type === 'yellow_card' && cardsOf(playerId, 'yellow_card'))
+      return confirm(`#${p.number} ${p.name} heeft al een gele kaart. Toch nog een geven?`)
+    return true
+  }
+
   function answer(value: string) {
-    if (!step || busy) return
+    if (!step || busy || !allowed(value)) return
+    setError('')
     const next = applyDeferred(spec, { ...answers, [step.key]: value }, match.deferred)
     setAnswers(next)
     if (nextStep(spec, next) === null) void commit(next)
   }
 
   function back() {
+    setError('')
     const next = { ...answers }
     // Skip over the steps that were answered by themselves.
     for (;;) {
@@ -383,11 +406,7 @@ export default function FlowSheet({
           name: m.name,
           sub: m.role,
         }))
-        const people: Item[] = playing(id).map((p) => ({
-          value: `p:${p.id}`,
-          number: p.number,
-          name: p.name,
-        }))
+        const people: Item[] = toItems(playing(id)).map((i) => ({ ...i, value: `p:${i.value}` }))
         return (
           <ItemGrid
             items={[...people, ...staff]}
@@ -417,12 +436,7 @@ export default function FlowSheet({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-      role="dialog"
-      aria-modal="true"
-      aria-label={flowTitle(spec)}
-    >
+    <Overlay label={flowTitle(spec)} onClose={() => onClose()}>
       <div className="max-h-full w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
         <div className="mb-3 flex items-center gap-2">
           <button
@@ -447,6 +461,6 @@ export default function FlowSheet({
         {error && <p className="mb-2 text-sm font-semibold text-red-300">{error}</p>}
         {step ? <div key={step.key}>{body(step)}</div> : <p className="py-6 text-center text-white/70">Opslaan…</p>}
       </div>
-    </div>
+    </Overlay>
   )
 }

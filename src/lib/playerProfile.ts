@@ -1,6 +1,14 @@
 import type { Action, PositionCode } from '../types'
 import { goalsPerPosition } from './positions'
-import { emptyTotals, goalkeeperStats, playerTotals, type GoalkeeperStats, type Totals } from './stats'
+import {
+  emptyTotals,
+  goalkeeperStats,
+  playerTotals,
+  shotPercentage,
+  totalShots,
+  type GoalkeeperStats,
+  type Totals,
+} from './stats'
 
 export interface PlayerProfile {
   /** Matches in which this player shows up in at least one action. */
@@ -9,11 +17,11 @@ export interface PlayerProfile {
   goals: number
   penaltyGoals: number
   totalGoals: number
-  /** Shots on the keeper: goals, saved shots and saved 7m. */
-  shotsOnTarget: number
+  /** Every shot, counted like everywhere else (see totalShots). */
+  shots: number
   /** Shots that missed the goal (including a 7m off target). */
   shotsOffTarget: number
-  /** Goals / shots on target, null without shots. */
+  /** Goals / all shots, null without shots. */
   shotPct: number | null
   assists: number
   blocks: number
@@ -53,12 +61,10 @@ export function playerProfile(actions: Action[], playerId: string): PlayerProfil
     )
       matchIds.add(a.matchId)
 
-  const caused = actions.filter((a) => a.foulerId === playerId).length
-  const won = actions.filter((a) => a.fouledId === playerId).length
+  const caused = actions.filter((a) => a.foulerId === playerId && a.type.startsWith('penalty_')).length
   const penaltyTypes = ['penalty_goal', 'penalty_miss', 'penalty_saved']
   const taken = own.filter((a) => penaltyTypes.includes(a.type))
 
-  const shotsOnTarget = totals.goal + totals.penalty_goal + totals.shot + totals.penalty_saved
   const goals = totals.goal
   const penaltyGoals = totals.penalty_goal
 
@@ -68,14 +74,14 @@ export function playerProfile(actions: Action[], playerId: string): PlayerProfil
     goals,
     penaltyGoals,
     totalGoals: goals + penaltyGoals,
-    shotsOnTarget,
+    shots: totalShots(totals),
     shotsOffTarget: totals.off_target + totals.penalty_miss,
-    shotPct: shotsOnTarget === 0 ? null : (goals + penaltyGoals) / shotsOnTarget,
+    shotPct: shotPercentage(totals),
     assists: totals.assist,
     blocks: totals.block,
     interceptions: totals.interception,
     turnovers: totals.turnover + totals.bad_pass + totals.technical_foul,
-    fouls: totals.foul + caused,
+    fouls: totals.foul,
     yellow: totals.yellow_card,
     suspensions: totals.suspension,
     red: totals.red_card,
@@ -85,7 +91,7 @@ export function playerProfile(actions: Action[], playerId: string): PlayerProfil
       scored: totals.penalty_goal,
       saved: totals.penalty_saved,
       offTarget: totals.penalty_miss,
-      won: totals.penalty_won + won,
+      won: totals.penalty_won,
       caused,
     },
     goalsPerPosition: goalsPerPosition(own),

@@ -12,17 +12,25 @@ export default function LiveLink({
   className,
   label,
   children,
+  finished,
 }: {
   matchId: string
   className?: string
   label?: string
   children: ReactNode
+  /** Shown instead for a finished match, e.g. the link to reopen it. */
+  finished?: { text: string; label: string; className?: string }
 }) {
   const match = useLiveQuery(() => db.matches.get(matchId), [matchId])
   const access = useMatchAccess(match)
   if (access !== 'score') return null
-  // A finished match is no longer scored live: only statistics and report remain.
-  if (match?.finishedAt) return null
+  // A finished match is no longer scored live; the live screen has the button "Heropenen".
+  if (match?.finishedAt)
+    return finished ? (
+      <a href={`#/match/${matchId}`} className={finished.className ?? className} aria-label={finished.label}>
+        {finished.text}
+      </a>
+    ) : null
   return (
     <a href={`#/match/${matchId}`} className={className} aria-label={label}>
       {children}

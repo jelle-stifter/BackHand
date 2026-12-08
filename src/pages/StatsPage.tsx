@@ -159,6 +159,9 @@ function StatsScreen({
   const gkRows = goalkeeperStats(
     gkActions,
     gkPlayers.map((p) => p.id),
+  ).filter(
+    // An absent keeper without numbers would only be an empty row.
+    (g) => !match.absent?.[g.playerId] || g.saves + g.goalsConceded + g.penaltySaves + g.penaltyGoalsConceded > 0,
   )
   const unassigned = goalsWithoutKeeper(gkActions)
 

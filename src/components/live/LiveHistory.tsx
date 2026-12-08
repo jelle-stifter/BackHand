@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ActionEditor from '../ActionEditor'
+import Overlay from '../Overlay'
 import { ACTION_META, CARD_COLORS, SCORING_TYPES } from '../../lib/actions'
 import { byTime, missingFields, runningScores, TODO_LABEL } from '../../lib/history'
 import { ownTeamId } from '../../lib/ownTeam'
@@ -10,9 +11,6 @@ import type { Action, ActionType, Match, Player } from '../../types'
 /** Clear names for the history (the report keeps the short names). */
 const LABEL: Partial<Record<ActionType, string>> = {
   goal: 'Doelpunt',
-  penalty_goal: '7 meter doelpunt',
-  penalty_miss: '7 meter niet op doel',
-  penalty_saved: '7 meter gestopt',
   shot: 'Miss',
   save: 'Stop',
 }
@@ -55,7 +53,7 @@ export default function LiveHistory({
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col rounded-xl bg-black/25 p-2" aria-label="Actiegeschiedenis">
-      <h3 className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">Geschiedenis</h3>
+      <h3 className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">Geschiedenis <span className="font-normal normal-case tracking-normal">· gespeelde tijd</span></h3>
       {rows.length === 0 ? (
         <p className="px-1 text-sm text-white/50">Nog geen acties</p>
       ) : (
@@ -122,19 +120,14 @@ export default function LiveHistory({
       )}
 
       {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Actie aanpassen"
-        >
-          <div className="w-full max-w-xl rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
+        <Overlay label="Actie aanpassen" onClose={() => setEditing(null)}>
+          <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
             <h2 className="mb-3 text-xl font-bold">
               Actie aanpassen · <span className="tabular-nums">{formatClock(editing.matchClockMs)}</span>
             </h2>
             <ActionEditor action={editing} match={match} players={players} dark onClose={() => setEditing(null)} />
           </div>
-        </div>
+        </Overlay>
       )}
     </aside>
   )

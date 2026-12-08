@@ -225,7 +225,16 @@ export function startSyncEngine(): () => void {
       const memberships = await myMemberships()
       const uid = loadMemberships().uid
       // Changes queued by another account on this device are never uploaded as mine.
-      if (takeDropQueue()) await db.outbox.clear()
+      if (takeDropQueue()) {
+        const lost = await db.outbox.count()
+        await db.outbox.clear()
+        if (lost > 0)
+          setTimeout(() =>
+            window.alert(
+              `Op dit apparaat stonden nog ${lost} wijziging(en) van een ander account. Die worden niet online gezet; ze staan nog wel op dit apparaat. Maak zo nodig een back-up (Overzicht).`,
+            ),
+          )
+      }
       if (!uid || !memberships.some((m) => m.status === 'approved')) {
         setStatus({ state: 'idle', pending: 0 })
         return

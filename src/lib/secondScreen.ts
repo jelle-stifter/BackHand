@@ -286,7 +286,7 @@ export function secondScreenShot(
   const stop = d.type === 'save' || d.type === 'block'
   const who = players.find((p) => p.id === (stop ? d.shooterId : d.playerId))
   if (!who) return null
-  const base = stop ? (d.type === 'save' ? 'Gestopt' : 'Geblokt') : ACTION_META[d.type as keyof typeof ACTION_META].label
+  const base = stop ? (d.type === 'save' ? 'Gestopt' : 'Geblokt') : d.type === 'goal' ? 'Goal' : ACTION_META[d.type as keyof typeof ACTION_META].label // het scherm toont "Goal #7"
   const label = `${base}${who.teamId === ownTeamId ? '' : ' (tegen)'}`.slice(0, 24)
   const shooter =
     stop || typeof saved.x !== 'number' || typeof saved.y !== 'number'

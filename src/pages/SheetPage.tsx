@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import MatchReport from '../components/MatchReport'
@@ -32,6 +33,16 @@ export default function SheetPage({ matchId }: { matchId: string }) {
     [matchId],
   )
 
+  // "Schotbeelden afdrukken": for this one print only the shot pictures are on paper.
+  const [printShots, setPrintShots] = useState(false)
+  useEffect(() => {
+    if (!printShots) return
+    const done = () => setPrintShots(false)
+    window.addEventListener('afterprint', done, { once: true })
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [printShots])
+
   if (matches === undefined || !teams || !actions) return null
   if (!match)
     return (
@@ -56,15 +67,22 @@ export default function SheetPage({ matchId }: { matchId: string }) {
         <a href={`#/stats/${match.id}`} className="text-sm font-semibold underline">
           ← Statistieken
         </a>
-        <button className="btn btn-primary" onClick={() => window.print()}>
-          Afdrukken
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn" onClick={() => setPrintShots(true)}>
+            Schotbeelden afdrukken
+          </button>
+          <button className="btn btn-primary" onClick={() => window.print()}>
+            Rapport afdrukken
+          </button>
+        </div>
       </div>
 
-      <MatchReport match={match} teams={teams} players={players} actions={actions} />
+      <div className={printShots ? 'no-print' : undefined}>
+        <MatchReport match={match} teams={teams} players={players} actions={actions} />
+      </div>
 
       {/* On screen only: the printed report is exactly two A4 pages. */}
-      <div className="no-print space-y-6">
+      <div className={printShots ? undefined : 'no-print'}>
         <ShotOverview
           shots={shotRecords(actions, players)}
           players={players}
@@ -72,6 +90,8 @@ export default function SheetPage({ matchId }: { matchId: string }) {
           teamIds={[match.homeTeamId, match.awayTeamId]}
           title="Schotbeelden"
         />
+      </div>
+      <div className="no-print space-y-6">
 
         <TodoSection match={match} actions={actions} players={players} teamName={teamName} />
 

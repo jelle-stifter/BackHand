@@ -197,6 +197,7 @@ function TeamDetail({
       </div>
 
       <h3 className="section-title">Spelers</h3>
+      <div className="overflow-x-auto">
       <table className="table">
         <thead>
           <tr>
@@ -214,6 +215,7 @@ function TeamDetail({
           <NewPlayerRow teamId={teamId} run={run} />
         </tbody>
       </table>
+      </div>
       <StaffSection team={team} run={run} />
       <RosterImport teamId={teamId} existing={players?.map((p) => p.number) ?? []} run={run} />
     </div>
@@ -461,7 +463,8 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
         </label>
       </td>
       <td className="p-1 text-right">
-        <form id="new-player" onSubmit={submit}>
+        {/* noValidate: our own message instead of the browser balloon. */}
+        <form id="new-player" onSubmit={submit} noValidate>
           <button className="btn btn-primary" type="submit">
             +
           </button>
@@ -496,7 +499,8 @@ function RosterImport({
       added++
     }
     setReport([`${added} speler${added === 1 ? '' : 's'} toegevoegd.`, ...problems])
-    if (problems.length === parsed.errors.length) setText('')
+    // The report below says what was skipped; the text box starts empty again.
+    setText('')
   }
 
   return (

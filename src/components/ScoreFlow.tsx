@@ -113,6 +113,9 @@ export default function ScoreFlow({
         <path d={path('home')} fill="none" stroke={homeColor} strokeWidth="2.5" strokeLinejoin="round" />
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-4 text-sm text-slate-600">
+        <span className="text-slate-500">
+          {clockStart === undefined ? 'Onderaan: gespeelde minuten' : 'Onderaan: tijd van de dag'}
+        </span>
         <span className="flex items-center gap-1.5">
           <i className="legend-dot" style={{ background: homeColor }} />
           {homeName} ({last.home})

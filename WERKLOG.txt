@@ -567,3 +567,38 @@ UPDATE 7 DECEMBER 2026 (2) - Bugs uit de testronde opgelost
   met twee apparaten); (b) tweede scherm: meekijken vanaf het netwerk kan nog (koppelcode breekt de Pi-autostart,
   besluit Jelle); (c) label "Technische fout" telt ook passfout/balverlies: eerder bewust zo gekozen, niet gewijzigd.
 - Kaart/stick (E:/F:) niet aanwezig, niet bijgewerkt. BackHand-Test niet bijgewerkt.
+
+
+UPDATE 8 DECEMBER 2026 - Tweede testronde (alleen testen, niets aan de code veranderd)
+- Waarom: Jelle vroeg opnieuw de app te testen na de bugfixes.
+- Nieuw gevonden bugs: (hoog) beeindigde wedstrijd is na verlaten van het live-scherm niet meer te heropenen;
+  (hoog) "7m gekregen" en fouten bij een 7 meter tellen niet in statistieken/rapport/seizoen/CSV, wel op de spelerspagina;
+  (middel) spelerspagina toont twee verschillende schotpercentages; (middel) foutmelding rugnummer blijft staan in de
+  volgende stap; (laag) ongeldig rugnummer op Teams toont oude melding; (laag) Actie aanpassen valt op lage schermen
+  achter de bovenbalk; (laag) afwezige keeper als lege rij in keepertabel.
+- Nieuw gebruiksgemak: rode kaart geeft geen 2 minuten in de straflijst; Schotbeelden niet meer af te drukken;
+  tweede gele kaart zonder waarschuwing; knoppen lijken actief na einde; wachtrij van na uitloggen kan stil vervallen.
+- Getest: 349 unit tests, poc-test 45/45, offline herladen van de productiebuild. Niet getest: Supabase/sync, echte
+  tablet/iPad/Pi, installeren als app, tekenen met de vinger.
+- Alleen testgegevens in de testbrowser gewijzigd. Dit blok is niet gecommit.
+
+
+UPDATE 8 DECEMBER 2026 (2) - Openstaande punten in bugs.txt
+- Wat: nieuw bestand bugs.txt met alle 32 open punten (10 bugs, 22 gebruiksgemak). Waarom: Jelle wil ze onthouden.
+- Niets aan de code veranderd. Niet gecommit (repo is openbaar).
+
+UPDATE 8 DECEMBER 2026 (nacht) - Punten uit bugs.txt opgelost
+- Waarom: Jelle vroeg alles werkend te maken (testen, oplossen, herhalen).
+- Opgelost: beeindigde wedstrijd heropenen (knop bij Wedstrijden); "7m gekregen" en veroorzaakte fouten tellen overal;
+  een schotpercentage op de spelerspagina; foutmeldingen rugnummer; afwezige keeper geen lege rij; wedstrijd wijzigen
+  (datum, tijd, plaats, kleuren, thuis/uit, tegenstander voor de start); actie aanpassen met team, helft en tijd;
+  directe rode kaart geeft 2 minuten; waarschuwing bij speler met rood/blauw en bij tweede geel; Voorbereiding ook na
+  de start; vensters sluiten met Escape en blijven onder de menubalk; telefoonmenu op eigen rij; rode balk telt af
+  zoals de grote klok (geschiedenis zegt "gespeelde tijd"); knop "Schotbeelden afdrukken"; kopregel bij spelerslijst;
+  lege back-up wist niets; namen overal Doelpunt/Miss/Stop/Passfout; melding bij vervallen wachtrij; "Ons team speelt";
+  kolom Indeling alleen bij oude derden; demowedstrijden beeindigd; melding bovenin; uitleg onder scoreverloop;
+  seizoentabel "Minder kolommen"; h1 voor schermlezers.
+- Bestanden: src (App, index.css, pages, components, lib/stats/playerProfile/clock/actions/roster/demo/syncEngine),
+  nieuw components/Overlay.tsx en MatchEdit.tsx, lib/fixes2.test.ts, bugs.txt (nog 3 open), app/site (nieuwe build).
+- Getest: build, 354 unit tests, testbrowser (wedstrijd wijzigen, heropenen, actie aanpassen, Escape, telefoon 320-414).
+  Niet getest: Supabase/sync, echte tablet/iPad, afdrukken op papier.

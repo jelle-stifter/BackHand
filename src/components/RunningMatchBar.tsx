@@ -4,6 +4,7 @@ import { useMemberships } from '../hooks/useAccess'
 import { useNow } from '../hooks/useNow'
 import { matchAccess } from '../lib/access'
 import { formatClock } from '../lib/time'
+import { capGameMs, countdownMs } from '../lib/clock'
 
 /**
  * Shown on every screen while a match clock is running, so the coach can
@@ -38,7 +39,8 @@ export default function RunningMatchBar({ currentMatchId }: { currentMatchId: st
             Live: {name(m.homeTeamId)} – {name(m.awayTeamId)}
           </span>
           <span className="tabular-nums">
-            {formatClock(m.clockMs + (now - (m.clockStartedAt ?? now)))}
+            {/* Counts down like the big clock on the live screen. */}
+            {formatClock(countdownMs(capGameMs(m.clockMs + (now - (m.clockStartedAt ?? now)), m.currentPeriod), m.currentPeriod))}
           </span>
           <span className="underline">Terug naar live</span>
         </a>

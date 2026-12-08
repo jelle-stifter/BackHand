@@ -1,10 +1,10 @@
 import type { ActionType } from '../types'
 
 export const ACTION_META: Record<ActionType, { label: string; key: string }> = {
-  goal: { label: 'Goal', key: 'G' },
-  shot: { label: 'Schot', key: 'S' },
+  goal: { label: 'Doelpunt', key: 'G' },
+  shot: { label: 'Miss', key: 'S' },
   turnover: { label: 'Balverlies', key: 'T' },
-  save: { label: 'Save', key: 'V' },
+  save: { label: 'Stop', key: 'V' },
   interception: { label: 'Onderschepping', key: 'I' },
   foul: { label: 'Fout', key: 'F' },
   assist: { label: 'Assist', key: 'A' },

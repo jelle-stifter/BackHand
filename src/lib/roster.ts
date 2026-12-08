@@ -37,8 +37,8 @@ export function parseRoster(text: string): RosterParse {
     const number = Number(parts[0].replace(/^#/, ''))
     const name = parts[1] ?? ''
     if (parts[0] !== '' && !Number.isInteger(number)) {
-      // A header row like "nr;naam" is skipped silently on the first line.
-      if (i === 0) return
+      // A header row like "nr;naam" is skipped silently.
+      if (entries.length === 0 && errors.length === 0) return
       errors.push(`Regel ${i + 1}: "${parts[0]}" is geen rugnummer.`)
       return
     }

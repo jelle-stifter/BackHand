@@ -51,7 +51,8 @@ export default function MatchReport({
   const order = [match.homeTeamId, match.awayTeamId]
   const keeperRows = goalkeeperStats(actions, [...gkIds])
     .map((g) => ({ g, p: players.find((x) => x.id === g.playerId) }))
-    .filter(({ p }) => p !== undefined)
+    // An absent keeper without numbers would only be an empty row.
+    .filter(({ g, p }) => p !== undefined && !(match.absent?.[p.id] && g.saves + g.goalsConceded + g.penaltySaves + g.penaltyGoalsConceded === 0))
     .sort((a, b) => order.indexOf(a.p!.teamId) - order.indexOf(b.p!.teamId) || a.p!.number - b.p!.number)
     .map(({ g, p }) => ({
       key: g.playerId,

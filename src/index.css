@@ -1214,3 +1214,23 @@ body:has(.live-root) {
     background: linear-gradient(90deg, #6b7280, #d1d5db);
   }
 }
+
+/* Height of the menu bar; on a phone the menu has its own row. */
+:root {
+  --header-h: 3.5rem;
+}
+@media (max-width: 480px) {
+  :root {
+    --header-h: 5.5rem;
+  }
+}
+
+/* Narrow phones: cards and fields may shrink instead of pushing the page sideways. */
+.card,
+.label {
+  min-width: 0;
+}
+.field {
+  min-width: 0;
+  max-width: 100%;
+}

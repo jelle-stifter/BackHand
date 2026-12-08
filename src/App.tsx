@@ -63,14 +63,15 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="app-header text-white" style={{ background: 'var(--nav)' }}>
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-8 sm:px-4">
-          <a href="#/home" className="flex items-center gap-2.5 no-underline">
+        {/* On a phone the menu gets its own row, so no item is cut off (height: --header-h). */}
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 max-[480px]:h-[var(--header-h)] max-[480px]:flex-wrap max-[480px]:content-start max-[480px]:gap-y-0 sm:gap-8 sm:px-4">
+          <a href="#/home" className="flex min-h-11 items-center gap-2.5 no-underline">
             <img src="/favicon.svg" alt="" aria-hidden className="h-8 w-8" />
             <span className="hidden text-lg font-bold tracking-tight text-white sm:inline">
               Backhand
             </span>
           </a>
-          <nav className="flex h-full min-w-0 gap-0.5 overflow-x-auto sm:gap-1" aria-label="Hoofdmenu">
+          <nav className="flex h-full min-w-0 gap-0.5 overflow-x-auto max-[480px]:order-last max-[480px]:h-11 max-[480px]:w-full max-[480px]:justify-between max-[480px]:[scrollbar-width:none] sm:gap-1" aria-label="Hoofdmenu">
             {ROUTES.map((r) => {
               const active =
                 hash.startsWith(r.path) ||
@@ -81,7 +82,7 @@ export default function App() {
                   key={r.path}
                   href={r.path}
                   aria-current={active ? 'page' : undefined}
-                  className="flex min-h-11 items-center self-center rounded-md px-2.5 text-sm font-medium no-underline sm:px-3.5"
+                  className="flex min-h-11 items-center self-center rounded-md px-2.5 text-sm font-medium no-underline max-[360px]:px-1.5 sm:px-3.5"
                   style={{
                     color: active ? '#fff' : '#94a3b8',
                     background: active ? 'rgb(255 255 255 / 0.1)' : 'transparent',
@@ -97,7 +98,7 @@ export default function App() {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Schakel naar licht thema' : 'Schakel naar donker thema'}
             title={theme === 'dark' ? 'Licht thema' : 'Donker thema'}
-            className="ml-auto flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md text-lg text-slate-300 transition hover:bg-white/10 hover:text-white active:bg-white/20"
+            className="ml-auto flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-lg text-slate-300 transition hover:bg-white/10 hover:text-white active:bg-white/20"
           >
             {theme === 'dark' ? '☀' : '☾'}
           </button>
@@ -186,6 +187,10 @@ export default function App() {
       </header>
       <RunningMatchBar currentMatchId={matchId} />
       <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:py-8">
+        <h1 className="sr-only">
+          Backhand: {ROUTES.find((r) => hash.startsWith(r.path))?.label ??
+            (matchId ? 'Live wedstrijd' : statsId ? 'Statistieken' : sheetId ? 'Rapport' : playerId ? 'Speler' : 'Overzicht')}
+        </h1>
         {hash.startsWith('#/login') ? (
           session ? (
             <p className="py-10 text-center">

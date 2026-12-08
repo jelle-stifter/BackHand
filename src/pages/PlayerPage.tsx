@@ -94,7 +94,7 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
           <div className="tile-sub">met minstens één actie</div>
         </div>
         <div className="tile">
-          <div className="tile-label">Goals</div>
+          <div className="tile-label">Doelpunten</div>
           <div className="tile-value">{totalGoals(totals)}</div>
           <div className="tile-sub">
             {played.length > 0
@@ -130,7 +130,7 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
           rows={[
             ['Doelpunten (veld)', profile.goals],
             ['7m doelpunten', profile.penaltyGoals],
-            ['Schoten op doel', profile.shotsOnTarget],
+            ['Totaal schoten', profile.shots],
             ['Niet op doel', profile.shotsOffTarget],
             ['Percentage', formatPercentage(profile.shotPct)],
           ]}
@@ -245,11 +245,11 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
                 <tr>
                   <th>Datum</th>
                   <th>Tegenstander</th>
-                  <th className="text-right">Goals</th>
+                  <th className="text-right">Doelpunten</th>
                   <th className="text-right">Schot%</th>
                   <th className="text-right">Assist</th>
                   <th className="text-right">Balverlies</th>
-                  <th className="text-right">Save</th>
+                  <th className="text-right">Stops</th>
                   <th />
                 </tr>
               </thead>

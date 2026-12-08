@@ -98,9 +98,12 @@ export default function HomePage() {
       const backup = parseBackup(await file.text())
       const n = (c: number, one: string, many: string) => `${c} ${c === 1 ? one : many}`
       const summary = `${n(backup.teams.length, 'team', 'teams')}, ${n(backup.matches.length, 'wedstrijd', 'wedstrijden')}, ${n(backup.actions.length, 'actie', 'acties')}`
+      if (backup.teams.length + backup.matches.length + backup.actions.length === 0)
+        throw new Error('Deze back-up is leeg. Er is niets veranderd.')
+      const current = `${n(await db.teams.count(), 'team', 'teams')}, ${n(await db.matches.count(), 'wedstrijd', 'wedstrijden')}, ${n(await db.actions.count(), 'actie', 'acties')}`
       if (
         !confirm(
-          `Back-up terugzetten (${summary})?\n\nAlle huidige gegevens in deze browser worden vervangen.${hasOnlineTeams() ? ' Online wordt niets verwijderd, maar gegevens uit de back-up overschrijven wel de online versie.' : ''}`,
+          `Back-up terugzetten (${summary})?\n\nAlle huidige gegevens in deze browser (${current}) worden vervangen.${hasOnlineTeams() ? ' Online wordt niets verwijderd, maar gegevens uit de back-up overschrijven wel de online versie.' : ''}`,
         )
       )
         return

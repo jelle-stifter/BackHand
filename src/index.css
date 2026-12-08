@@ -8,6 +8,10 @@
   --canvas: #f3f4f6;
   --brand: #4b5563;
   --brand-strong: #1f2937;
+
+  /* Text in the brand colour; readable on the surface in both themes. */
+
+  --brand-text: #1f2937;
   --brand-soft: #e5e7eb;
   --nav: #1f2937;
   --danger: #b91c1c;
@@ -172,7 +176,7 @@ input:not([type='checkbox']):not([type='radio']) {
 }
 .segmented label:has(input:checked) {
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--brand-text);
 }
 .segmented label:has(input:focus-visible) {
   outline: 2px solid var(--brand);
@@ -205,7 +209,7 @@ input:not([type='checkbox']):not([type='radio']) {
 }
 .seg-btn[aria-pressed='true'] {
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--brand-text);
 }
 
 .roster {
@@ -582,7 +586,7 @@ input:not([type='checkbox']):not([type='radio']) {
   font-variant-numeric: tabular-nums;
 }
 .compare-num[data-best='true'] {
-  color: var(--brand-strong);
+  color: var(--brand-text);
 }
 .compare-track {
   height: 0.6rem;
@@ -759,7 +763,7 @@ input:not([type='checkbox']):not([type='radio']) {
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--brand-strong);
+  color: var(--brand-text);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -809,7 +813,7 @@ input:not([type='checkbox']):not([type='radio']) {
 .stats-table tr.stat-group th {
   position: static;
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--brand-text);
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   min-width: 0;
@@ -1101,6 +1105,8 @@ body:has(.live-root) {
     --canvas: #111827;
     --brand: #6b7280;
     --brand-strong: #4b5563;
+
+    --brand-text: #f3f4f6;
     --brand-soft: #374151;
     --danger: #f87171;
     --danger-soft: #3b1d1d;
@@ -1135,7 +1141,7 @@ body:has(.live-root) {
     background-color: #854d0e;
     color: #fef9c3;
   }
-  html[data-theme='dark'] .bg-white/70 {
+  html[data-theme='dark'] .bg-white\/70 {
     background-color: rgb(255 255 255 / 0.12);
   }
   html[data-theme='dark'] .bg-red-50 {

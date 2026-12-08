@@ -620,3 +620,10 @@ UPDATE 8 DECEMBER 2026 (nacht) - Testronde 4
 - Bestanden: index.css, live/PlayerShotsDialog.tsx, app/site.
 - Getest: build, 354 unit tests, testbrowser (voorbereiding, tweede scherm aan/uit, fouten- en schotvenster, rapport
   aanvullen/bewerken, offline herladen).
+
+
+UPDATE 8 DECEMBER 2026 (nacht) - Testronde 5 (contrast licht en donker)
+- Wat: onleesbare tekst in de donkere modus opgelost: aantal doelpunten bij schotbeelden, teamkop in de spelerstabel,
+  doelvakken per keeper (doel blijft wit, tekst donker, "raak/schoten"), standvakje bij Nog invullen.
+- Bestanden: index.css (--brand-text), GoalGrid, ShotOverview, ReportSections, MatchReport/SheetPage, app/site.
+- Getest: build, 354 unit tests, automatische contrastmeting op alle schermen.

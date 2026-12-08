@@ -18,7 +18,7 @@ export default function GoalGrid({
 }) {
   return (
     <div role="group" aria-label={label} className="mx-auto w-full max-w-[16rem]">
-      <div className="grid grid-cols-3 gap-0 border-x-[6px] border-t-[6px] border-gray-700 bg-white">
+      <div className="grid grid-cols-3 gap-0 border-x-[6px] border-t-[6px] border-gray-700 bg-[#fff]">{/* a goal stays white, also in the dark theme */}
         {Array.from({ length: 9 }, (_, i) => {
           const selected = value === i
           const c = counts?.[i]
@@ -31,7 +31,7 @@ export default function GoalGrid({
                 key={i}
                 className={common}
                 style={{ background: c ? `rgb(55 65 81 / ${shade})` : selected ? '#374151' : undefined,
-                         color: selected || shade > 0.3 ? '#fff' : '#111827' }}
+                         color: selected ? '#fff' : '#111827' }}
               >
                 {c && <span>{c.main}</span>}
                 {c?.sub && <span className="text-[0.65rem] font-normal opacity-80">{c.sub}</span>}
@@ -46,7 +46,7 @@ export default function GoalGrid({
               aria-label={CELL_NAMES[i]}
               onClick={() => onPick(selected ? undefined : i)}
               className={`${common} min-h-[44px] cursor-pointer hover:bg-gray-200`}
-              style={{ background: selected ? '#374151' : undefined, color: selected ? '#fff' : undefined }}
+              style={{ background: selected ? '#374151' : undefined, color: selected ? '#fff' : '#111827' }}
             >
               {selected ? '●' : ''}
             </button>

@@ -177,7 +177,7 @@ export function KeeperGoalSection({ actions, players }: { actions: Action[]; pla
                     label={`Doelvakken ${p?.name ?? ''}`}
                     counts={g.cells.map((c) => ({
                       main: c.shots === 0 ? '' : `${c.goals}/${c.shots}`,
-                      sub: c.shots === 0 ? undefined : 'goals/schoten',
+                      sub: c.shots === 0 ? undefined : 'raak/schoten',
                       strength: c.shots / max,
                     }))}
                   />

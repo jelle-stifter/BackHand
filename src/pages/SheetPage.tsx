@@ -106,7 +106,7 @@ export default function SheetPage({ matchId }: { matchId: string }) {
           teamIds={[match.homeTeamId, match.awayTeamId]}
         />
 
-        <p className="text-center text-xs text-slate-400">
+        <p className="text-center text-xs text-slate-500">
           Schotpercentage = totaal doelpunten / totaal schoten (doelpunten + gestopte schoten + missers + niet op doel +
           7m-schoten). Gemaakt met Backhand.
         </p>

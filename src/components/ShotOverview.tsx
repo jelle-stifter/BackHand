@@ -147,7 +147,7 @@ export default function ShotOverview({
         <h3 className="section-title">{heading}</h3>
         <div className="text-sm font-semibold tabular-nums" aria-live="polite">
           {sum.total} schot{sum.total === 1 ? '' : 'en'} ·{' '}
-          <span style={{ color: BLACK }}>{sum.goals} doelpunt{sum.goals === 1 ? '' : 'en'}</span> ·{' '}
+          <span>{sum.goals} doelpunt{sum.goals === 1 ? '' : 'en'}</span> ·{' '}
           <span style={{ color: RED }}>{sum.stops} gestopt</span> · <span style={{ color: RED }}>{sum.misses} naast</span>
         </div>
       </div>

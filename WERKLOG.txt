@@ -613,3 +613,10 @@ UPDATE 8 DECEMBER 2026 (nacht) - Testronde 3 en oplossingen
   App, season.ts, index.css, app/site.
 - Getest: build, 354 unit tests, testbrowser (wedstrijdflows, statistieken, rapport 2 pagina's, seizoen, teams, back-up,
   donkere modus, telefoon).
+
+
+UPDATE 8 DECEMBER 2026 (nacht) - Testronde 4
+- Wat: donkere modus: open regel bij "Nog invullen" was onleesbaar; schotbeeldenvenster viel deels achter de menubalk.
+- Bestanden: index.css, live/PlayerShotsDialog.tsx, app/site.
+- Getest: build, 354 unit tests, testbrowser (voorbereiding, tweede scherm aan/uit, fouten- en schotvenster, rapport
+  aanvullen/bewerken, offline herladen).

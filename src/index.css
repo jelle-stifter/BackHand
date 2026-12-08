@@ -1127,6 +1127,20 @@ body:has(.live-root) {
   html[data-theme='dark'] .bg-emerald-50 {
     background-color: #064e3b;
   }
+  html[data-theme='dark'] .bg-amber-50 {
+    background-color: #33280f;
+    border-color: #a16207;
+  }
+  html[data-theme='dark'] .bg-amber-200 {
+    background-color: #854d0e;
+    color: #fef9c3;
+  }
+  html[data-theme='dark'] .bg-white/70 {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+  html[data-theme='dark'] .bg-red-50 {
+    background-color: #450a0a;
+  }
   html[data-theme='dark'] .text-red-700,
   html[data-theme='dark'] .text-red-800 {
     color: #fca5a5;

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import Overlay from '../Overlay'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ShotPicture } from '../ShotOverview'
 import { db } from '../../db/schema'
@@ -26,12 +27,6 @@ export default function PlayerShotsDialog({
   const allActions = useLiveQuery(() => (scope === 'all' ? db.actions.toArray() : []), [scope])
   const allPlayers = useLiveQuery(() => (scope === 'all' ? db.players.toArray() : []), [scope])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   const player = players.find((p) => p.id === playerId) ?? allPlayers?.find((p) => p.id === playerId)
   const source = scope === 'all' ? (allActions ?? []) : actions
   const pool = scope === 'all' ? (allPlayers ?? []) : players
@@ -44,13 +39,7 @@ export default function PlayerShotsDialog({
     `min-h-11 rounded-lg border px-3 font-semibold ${on ? 'border-white bg-white/25' : 'border-white/25 hover:bg-white/10'}`
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Schotbeelden ${title}`}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <Overlay label={`Schotbeelden ${title}`} onClose={onClose} backdropCloses>
       <div className="max-h-full w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
@@ -93,6 +82,6 @@ export default function PlayerShotsDialog({
           naar het vak in het doel. Alleen wat is ingevuld staat erop.
         </p>
       </div>
-    </div>
+    </Overlay>
   )
 }

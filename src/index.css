@@ -899,7 +899,7 @@ input:not([type='checkbox']):not([type='radio']) {
 .report-compare .compare {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  column-gap: 1.5rem;
+  column-gap: 3rem;
 }
 .report-compare .compare-head {
   grid-column: 1 / -1;
@@ -1233,4 +1233,39 @@ body:has(.live-root) {
 .field {
   min-width: 0;
   max-width: 100%;
+}
+
+/* Match list on a phone: every match is a block, nothing scrolls sideways. */
+@media (max-width: 640px) {
+  .stack-sm thead {
+    display: none;
+  }
+  .stack-sm tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .stack-sm td {
+    display: block;
+    border: 0;
+    padding: 0;
+  }
+  .stack-sm td:nth-child(2),
+  .stack-sm td.stack-full {
+    width: 100%;
+  }
+  .stack-sm td:last-child:not(.stack-full) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+    white-space: normal;
+  }
+  .stack-sm td:last-child > * {
+    margin: 0;
+  }
 }

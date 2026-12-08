@@ -49,7 +49,7 @@ export function TotalsTable({
   if (compact) {
     const lines: { key: string; label: string; value: (t: Totals) => string }[] = [
       ...types.map((type) => ({ key: type, label: ACTION_META[type].label, value: (t: Totals) => String(t[type]) })),
-      { key: 'goals', label: 'Goals tot.', value: (t: Totals) => String(totalGoals(t)) },
+      { key: 'goals', label: 'Doelp. totaal', value: (t: Totals) => String(totalGoals(t)) },
       { key: 'pct', label: 'Schot%', value: (t: Totals) => formatPercentage(shotPercentage(t)) },
     ]
     return (

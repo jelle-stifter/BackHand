@@ -50,6 +50,8 @@ export default function MatchEdit({
         homeColor: home ? ownColor : oppColor,
         awayColor: home ? oppColor : ownColor,
         opponentColor: undefined,
+        // Our team keeps attacking the same way on screen.
+        ...(side !== ownSide ? { homeAttacksRight: !(match.homeAttacksRight ?? true) } : {}),
         activeGoalkeeper: home ? { home: ownKeeper, away: oppKeeper } : { home: oppKeeper, away: ownKeeper },
       })
       onClose()
@@ -88,7 +90,7 @@ export default function MatchEdit({
         </label>
         <label className="label">
           Plaats
-          <input className="field" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <input className="field" maxLength={60} value={location} onChange={(e) => setLocation(e.target.value)} />
         </label>
         <label className="label">
           Tegenstander

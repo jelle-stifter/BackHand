@@ -188,7 +188,7 @@ export default function App() {
       <RunningMatchBar currentMatchId={matchId} />
       <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:py-8">
         <h1 className="sr-only">
-          Backhand: {ROUTES.find((r) => hash.startsWith(r.path))?.label ??
+          Backhand: {hash.startsWith('#/login') || hash.startsWith('#/account') ? 'Online' : ROUTES.find((r) => hash.startsWith(r.path))?.label ??
             (matchId ? 'Live wedstrijd' : statsId ? 'Statistieken' : sheetId ? 'Rapport' : playerId ? 'Speler' : 'Overzicht')}
         </h1>
         {hash.startsWith('#/login') ? (

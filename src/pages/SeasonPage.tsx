@@ -275,7 +275,7 @@ export default function SeasonPage() {
             />
             <p className="mt-2 text-xs text-slate-500">
               "Wedstr." telt de wedstrijden waarin de speler minstens één actie
-              heeft. Totaal goals: {sortedRows.reduce((s, r) => s + totalGoals(r.totals), 0)}.
+              heeft. Totaal doelpunten: {sortedRows.reduce((s, r) => s + totalGoals(r.totals), 0)}.
             </p>
           </section>
 

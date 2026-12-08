@@ -56,7 +56,7 @@ export default function PlayerShotsDialog({
           <div>
             <h2 className="text-xl font-bold">Schotbeelden {title}</h2>
             <p className="text-sm tabular-nums text-white/80" aria-live="polite">
-              {sum.total} schot{sum.total === 1 ? '' : 'en'} · <strong>{sum.goals}</strong> goal{sum.goals === 1 ? '' : 's'} ·{' '}
+              {sum.total} schot{sum.total === 1 ? '' : 'en'} · <strong>{sum.goals}</strong> doelpunt{sum.goals === 1 ? '' : 'en'} ·{' '}
               <span className="text-red-300">{sum.stops} gestopt · {sum.misses} naast</span>
             </p>
           </div>

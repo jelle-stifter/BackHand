@@ -184,7 +184,7 @@ function TeamDetail({
                 u.actions > 0 && `${u.actions} actie(s)`,
               ].filter(Boolean)
               const warning = has.length
-                ? `Dit team heeft ${has.join(', ')}. Alles wordt definitief verwijderd${hasOnlineTeams() ? ', ook online' : ''}. Ben je zeker?`
+                ? `Team "${name}" heeft ${has.join(', ')}. Alles wordt definitief verwijderd${hasOnlineTeams() ? ', ook online' : ''}. Ben je zeker?`
                 : `Team "${name}" verwijderen? Ben je zeker?`
               if (!confirm(warning)) return
               await repo.deleteTeam(teamId)

@@ -55,7 +55,8 @@ export default function ActionEditor({
     setTeamId(next)
     const back = next === action.teamId
     setPlayerId(back ? action.playerId : '')
-    setKeeperId(back ? (action.goalkeeperId ?? '') : '')
+    // Default for the other direction: the keeper on court of the team that now faces the shot.
+    setKeeperId(back ? (action.goalkeeperId ?? '') : (match.activeGoalkeeper[next === match.homeTeamId ? 'away' : 'home'] ?? ''))
     setShooterId(back ? (action.shooterId ?? '') : '')
     setAssist(back ? (action.assistId ?? (action.todo?.includes('assist') ? '' : '-')) : '-')
     setFouledId(back ? (action.fouledId ?? '') : '')

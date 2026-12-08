@@ -233,6 +233,7 @@ export default function MatchesPage() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Bijv. Sporthal De Kuil"
+                  maxLength={60}
                 />
               </label>
             </div>
@@ -326,7 +327,7 @@ export default function MatchesPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table stack-sm">
               <thead>
                 <tr>
                   <th>Datum</th>
@@ -365,7 +366,7 @@ export default function MatchesPage() {
                         {s.home} – {s.away}
                       </td>
                       {oldFormat && <td>{m.format === 2 ? '2 helften' : '3 derden'}</td>}
-                      <td className="text-slate-600">{m.location ?? ''}</td>
+                      <td className="text-slate-600 [overflow-wrap:anywhere]">{m.location ?? ''}</td>
                       <td className="whitespace-nowrap text-right">
                         <LiveLink
                           matchId={m.id}
@@ -426,7 +427,7 @@ export default function MatchesPage() {
                     </tr>
                     {editId === m.id && (
                       <tr>
-                        <td colSpan={oldFormat ? 6 : 5} className="bg-slate-50">
+                        <td colSpan={oldFormat ? 6 : 5} className="stack-full bg-slate-50">
                           <MatchEdit
                             match={m}
                             teams={teams ?? []}
@@ -438,7 +439,7 @@ export default function MatchesPage() {
                     )}
                     {prepId === m.id && (
                       <tr>
-                        <td colSpan={oldFormat ? 6 : 5} className="bg-slate-50">
+                        <td colSpan={oldFormat ? 6 : 5} className="stack-full bg-slate-50">
                           <MatchPrep match={m} />
                         </td>
                       </tr>

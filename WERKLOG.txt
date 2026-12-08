@@ -602,3 +602,14 @@ UPDATE 8 DECEMBER 2026 (nacht) - Punten uit bugs.txt opgelost
   nieuw components/Overlay.tsx en MatchEdit.tsx, lib/fixes2.test.ts, bugs.txt (nog 3 open), app/site (nieuwe build).
 - Getest: build, 354 unit tests, testbrowser (wedstrijd wijzigen, heropenen, actie aanpassen, Escape, telefoon 320-414).
   Niet getest: Supabase/sync, echte tablet/iPad, afdrukken op papier.
+
+
+UPDATE 8 DECEMBER 2026 (nacht) - Testronde 3 en oplossingen
+- Wat: wedstrijdlijst op een telefoon als blokken (Wijzig/Voorbereiding vielen buiten beeld); lange plaatsnaam brak de
+  tabel (max. 60 tekens); ruststand ook zonder acties in de 2e helft; "goals" overal "doelpunten"; kop voor inlogscherm;
+  teamnaam in verwijdervraag; ruimte in de vergelijking van het rapport; thuis/uit omdraaien houdt de aanvalsrichting;
+  keeper bij het wisselen van team in Actie aanpassen.
+- Bestanden: MatchesPage, MatchEdit, StatsTables, ShotOverview, PlayerShotsDialog, SeasonPage, TeamsPage, ActionEditor,
+  App, season.ts, index.css, app/site.
+- Getest: build, 354 unit tests, testbrowser (wedstrijdflows, statistieken, rapport 2 pagina's, seizoen, teams, back-up,
+  donkere modus, telefoon).

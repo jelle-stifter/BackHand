@@ -1,4 +1,5 @@
-import { Fragment, useState, type FormEvent } from 'react'
+import { byDateTime } from '../lib/season'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { useNow } from '../hooks/useNow'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
@@ -12,6 +13,7 @@ import ScorerPicker from '../components/ScorerPicker'
 import { useMemberships } from '../hooks/useAccess'
 import { isViewerOnly } from '../lib/access'
 import MatchPrep from '../components/MatchPrep'
+import MatchEdit from '../components/MatchEdit'
 import type { Side } from '../types'
 import {
   DEFAULT_OPPONENT_HEX,
@@ -45,7 +47,7 @@ function ColorPicker({
             className="h-11 w-11 rounded-full border border-slate-300"
             style={{
               background: c.hex,
-              outline: value === c.hex ? '3px solid #111827' : 'none',
+              outline: value === c.hex ? '3px solid var(--ink)' : 'none',
               outlineOffset: 2,
             }}
           />
@@ -69,7 +71,7 @@ function formatDate(iso: string) {
 export default function MatchesPage() {
   const teams = useLiveQuery(() => db.teams.orderBy('name').toArray(), [])
   const matches = useLiveQuery(
-    () => db.matches.orderBy('date').reverse().toArray(),
+    async () => (await db.matches.toArray()).sort((a, b) => byDateTime(b, a)),
     [],
   )
   const actions = useLiveQuery(() => db.actions.toArray(), [])
@@ -88,12 +90,16 @@ export default function MatchesPage() {
   const [homeColor, setHomeColor] = useState(DEFAULT_OWN_HEX)
   const [awayColor, setAwayColor] = useState(DEFAULT_OPPONENT_HEX)
   const [prepId, setPrepId] = useState<string | null>(null)
+  const [editId, setEditId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  // A double click on "Wedstrijd aanmaken" makes one match and shows no error.
+  const creating = useRef(false)
 
   const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? '?'
 
   async function create(e: FormEvent) {
     e.preventDefault()
+    if (creating.current) return
     setError('')
     if (!homeId || !awayId) return setError('Kies een thuis- en een uitteam.')
     if (!date) return setError('Kies een datum.')
@@ -102,6 +108,7 @@ export default function MatchesPage() {
       !confirm('De teamkleuren lijken erg op elkaar. Ben je zeker?')
     )
       return
+    creating.current = true
     try {
       await repo.addMatch({
         homeTeamId: homeId,
@@ -117,7 +124,9 @@ export default function MatchesPage() {
       setAwayId('')
       setLocation('')
       setTime('')
+      setTimeout(() => (creating.current = false), 600)
     } catch (err) {
+      creating.current = false
       setError(err instanceof Error ? err.message : 'Er ging iets mis')
     }
   }
@@ -132,6 +141,8 @@ export default function MatchesPage() {
     }
   }
 
+  // Only old matches can have thirds; without them the column says nothing.
+  const oldFormat = matches?.some((m) => m.format !== 2) ?? false
   const needTeams = teams !== undefined && teams.length < 2
   const empty =
     teams !== undefined &&
@@ -229,6 +240,7 @@ export default function MatchesPage() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Bijv. Sporthal De Kuil"
+                  maxLength={60}
                 />
               </label>
             </div>
@@ -278,7 +290,7 @@ export default function MatchesPage() {
             </div>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <fieldset>
-                <legend className="label mb-1">HVM speelt</legend>
+                <legend className="label mb-1">Ons team speelt</legend>
                 <div className="segmented" role="radiogroup">
                   <label>
                     <input
@@ -322,13 +334,13 @@ export default function MatchesPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table stack-sm">
               <thead>
                 <tr>
                   <th>Datum</th>
                   <th>Wedstrijd</th>
                   <th className="text-center">Stand</th>
-                  <th>Indeling</th>
+                  {oldFormat && <th>Indeling</th>}
                   <th>Plaats</th>
                   <th />
                 </tr>
@@ -348,7 +360,7 @@ export default function MatchesPage() {
                         {formatDate(m.date)}
                         {m.time ? <span className="text-slate-500"> {m.time}</span> : null}
                       </td>
-                      <td className="font-semibold">
+                      <td className="font-semibold [overflow-wrap:anywhere]">
                         {label}
                         <ScorerPicker match={m} />
                         {live.has(m.id) && (
@@ -358,15 +370,24 @@ export default function MatchesPage() {
                         )}
                       </td>
                       <td className="text-center font-semibold tabular-nums">
-                        {s.home} – {s.away}
+                        {matchStarted(m, (actions ?? []).filter((a) => a.matchId === m.id).length) ? (
+                          `${s.home} – ${s.away}`
+                        ) : (
+                          <span className="font-normal text-slate-500">nog niet gespeeld</span>
+                        )}
                       </td>
-                      <td>{m.format === 2 ? '2 helften' : '3 derden'}</td>
-                      <td className="text-slate-600">{m.location ?? ''}</td>
+                      {oldFormat && <td>{m.format === 2 ? '2 helften' : '3 derden'}</td>}
+                      <td className="text-slate-600 [overflow-wrap:anywhere]">{m.location ?? ''}</td>
                       <td className="whitespace-nowrap text-right">
                         <LiveLink
                           matchId={m.id}
                           className="btn btn-primary mr-2 inline-flex items-center no-underline"
                           label={`Open live ${label}`}
+                          finished={{
+                            text: 'Heropenen',
+                            label: `Heropen ${label}`,
+                            className: 'btn mr-2 inline-flex items-center no-underline',
+                          }}
                         >
                           Live
                         </LiveLink>
@@ -384,12 +405,22 @@ export default function MatchesPage() {
                         >
                           Rapport
                         </a>
-                        {!viewerOnly && !matchStarted(m, (actions ?? []).filter((x) => x.matchId === m.id).length) && (
+                        {!viewerOnly && (
+                          <button
+                            className="btn mr-2"
+                            aria-expanded={editId === m.id}
+                            aria-label={`Wijzig wedstrijd ${label}`}
+                            onClick={() => { setPrepId(null); setEditId(editId === m.id ? null : m.id) }}
+                          >
+                            Wijzig
+                          </button>
+                        )}
+                        {!viewerOnly && !m.finishedAt && (
                           <button
                             className="btn mr-2"
                             aria-expanded={prepId === m.id}
                             aria-label={`Voorbereiding ${label}`}
-                            onClick={() => setPrepId(prepId === m.id ? null : m.id)}
+                            onClick={() => { setEditId(null); setPrepId(prepId === m.id ? null : m.id) }}
                           >
                             Voorbereiding
                           </button>
@@ -405,9 +436,21 @@ export default function MatchesPage() {
                         )}
                       </td>
                     </tr>
+                    {editId === m.id && (
+                      <tr>
+                        <td colSpan={oldFormat ? 6 : 5} className="stack-full bg-slate-50">
+                          <MatchEdit
+                            match={m}
+                            teams={teams ?? []}
+                            started={matchStarted(m, (actions ?? []).filter((x) => x.matchId === m.id).length)}
+                            onClose={() => setEditId(null)}
+                          />
+                        </td>
+                      </tr>
+                    )}
                     {prepId === m.id && (
                       <tr>
-                        <td colSpan={6} className="bg-slate-50">
+                        <td colSpan={oldFormat ? 6 : 5} className="stack-full bg-slate-50">
                           <MatchPrep match={m} />
                         </td>
                       </tr>

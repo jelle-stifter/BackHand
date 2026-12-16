@@ -1,3 +1,4 @@
+import { needsOutline } from '../lib/teamColors'
 import type { TimelinePoint } from '../lib/analysis'
 
 const W = 720
@@ -109,16 +110,24 @@ export default function ScoreFlow({
             strokeDasharray="4 4"
           />
         ))}
+        {(['away', 'home'] as const).map((side) =>
+          needsOutline(side === 'home' ? homeColor : awayColor) ? (
+            <path key={side} d={path(side)} fill="none" stroke="#9ca3af" strokeWidth="4.5" strokeLinejoin="round" />
+          ) : null,
+        )}
         <path d={path('away')} fill="none" stroke={awayColor} strokeWidth="2.5" strokeLinejoin="round" />
         <path d={path('home')} fill="none" stroke={homeColor} strokeWidth="2.5" strokeLinejoin="round" />
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-4 text-sm text-slate-600">
+        <span className="text-slate-500">
+          {clockStart === undefined ? 'Onderaan: gespeelde minuten' : 'Onderaan: tijd van de dag'}
+        </span>
         <span className="flex items-center gap-1.5">
-          <i className="legend-dot" style={{ background: homeColor }} />
+          <i className="legend-dot" style={{ background: homeColor, boxShadow: needsOutline(homeColor) ? '0 0 0 1.5px #9ca3af' : undefined }} />
           {homeName} ({last.home})
         </span>
         <span className="flex items-center gap-1.5">
-          <i className="legend-dot" style={{ background: awayColor }} />
+          <i className="legend-dot" style={{ background: awayColor, boxShadow: needsOutline(awayColor) ? '0 0 0 1.5px #9ca3af' : undefined }} />
           {awayName} ({last.away})
         </span>
       </figcaption>

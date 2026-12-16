@@ -18,7 +18,10 @@ export type SecondScreenStatus = 'uit' | 'verbinden' | 'verbonden' | 'geen verbi
 const KEY_ON = 'backhand.secondScreen.on'
 const KEY_OUT = 'backhand.secondScreen.outbox'
 const KEY_URL = 'backhand.secondScreen.url'
-const DEFAULT_URL = 'wss://localhost:8443/ws?role=laptop'
+const KEY_DONE = 'backhand.secondScreen.done' // id -> laatst overgenomen invoer
+// Eerst gewone http (geen certificaat nodig); lukt dat niet, dan https met certificaat. De server luistert op beide.
+const DEFAULT_URLS = ['ws://localhost:8080/ws?role=laptop', 'wss://localhost:8443/ws?role=laptop']
+let urlIndex = 0
 
 type P = { x: number; y: number }
 interface Outgoing {
@@ -27,6 +30,7 @@ interface Outgoing {
   ts: number
   shooter?: P
   label?: string
+  name?: string
 }
 /** Wat het tweede scherm terugstuurt. null = leeggemaakt, ontbrekend = niet aangeraakt. */
 interface Details {
@@ -84,7 +88,7 @@ function setStatus(s: SecondScreenStatus) {
 
 function sendOutbox() {
   if (!ws || ws.readyState !== 1) return
-  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined, label: o.label }))
+  for (const o of outbox) ws.send(JSON.stringify({ t: 'goal', kind: 'doel', id: o.id, number: o.number, ts: o.ts, init: o.shooter ? { shooter: o.shooter } : undefined, label: o.label, name: o.name }))
 }
 function ack(id: string) {
   const next = outbox.filter((o) => o.id !== id)
@@ -110,6 +114,10 @@ const samePath = (a?: P[], b?: P[]) =>
 export async function applyDetails(g: ServerGoal) {
   if (g.kind !== 'doel' || (g.status !== 'saved' && g.status !== 'later') || !g.details) return
   const d = g.details
+  // De server stuurt bij elke verbinding alles opnieuw. Wat al is overgenomen niet nog eens, anders
+  // verdwijnt wat daarna in het rapport (Bewerk) is verbeterd.
+  const seen = JSON.stringify(d)
+  if (read<Record<string, string>>(KEY_DONE, {})[g.id] === seen) return
   const action = await db.actions.get(g.id)
   if (!action) return
   const patch: Parameters<typeof repo.updateAction>[1] = {}
@@ -139,6 +147,8 @@ export async function applyDetails(g: ServerGoal) {
     else if (!note && action.note) patch.note = undefined
   }
   if (Object.keys(patch).length > 0) await repo.updateAction(g.id, patch)
+  const done = Object.entries(read<Record<string, string>>(KEY_DONE, {})).filter(([id]) => id !== g.id)
+  write(KEY_DONE, Object.fromEntries([...done, [g.id, seen]].slice(-300)))
 }
 
 function onMessage(raw: string) {
@@ -174,6 +184,7 @@ function drop() {
     ws = null
   }
   if (running > 0 && isEnabled()) {
+    if (status !== 'verbonden') urlIndex++ // lukte het verbinden niet: volgende keer het andere adres proberen
     setStatus('geen verbinding')
     fails++
     clearTimeout(timer)
@@ -187,7 +198,7 @@ function open() {
   setStatus('verbinden')
   let sock: WebSocket
   try {
-    sock = new WebSocket(read<string>(KEY_URL, DEFAULT_URL))
+    sock = new WebSocket(read<string>(KEY_URL, '') || DEFAULT_URLS[urlIndex % DEFAULT_URLS.length])
   } catch {
     return drop()
   }
@@ -249,14 +260,20 @@ export function setEnabled(on: boolean) {
 }
 
 /** Stuur een doelpunt van het eigen team naar het tweede scherm (alleen als de functie aan staat). */
-export function announceGoal(actionId: string, shirtNumber: number, shooter?: P, label?: string) {
+export function announceGoal(actionId: string, shirtNumber: number, shooter?: P, label?: string, name?: string) {
   if (!isEnabled()) return
   if (!outbox.some((o) => o.id === actionId)) {
-    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}), ...(label ? { label } : {}) })
+    outbox.push({ id: actionId, number: shirtNumber, ts: Date.now(), ...(shooter ? { shooter } : {}), ...(label ? { label } : {}), ...(name ? { name } : {}) })
     outbox = outbox.slice(-50)
     write(KEY_OUT, outbox)
   }
   sendOutbox()
+}
+
+/** De naam van een speler voor op het tweede scherm; leeg als er alleen een standaardnaam ("Speler 9") of niets staat. */
+const shownName = (name?: string) => {
+  const n = (name ?? '').trim()
+  return n && !/^speler\s*\d+$/i.test(n) ? n.slice(0, 40) : undefined
 }
 
 /** Acties met een schot: doelpunt, gestopt, naast, 7m. Een Save of Block hoort bij de schutter van de tegenstander. */
@@ -270,13 +287,13 @@ export function secondScreenShot(
   d: { type: string; teamId: string; playerId: string; shooterId?: string; position?: PositionCode },
   saved: { x?: number; y?: number },
   ownTeamId: string,
-  players: { id: string; number: number; teamId: string }[],
-): { number: number; label: string; shooter?: P } | null {
+  players: { id: string; number: number; teamId: string; name?: string }[],
+): { number: number; label: string; name?: string; shooter?: P } | null {
   if (!secondScreenType(d.type)) return null
   const stop = d.type === 'save' || d.type === 'block'
   const who = players.find((p) => p.id === (stop ? d.shooterId : d.playerId))
   if (!who) return null
-  const base = stop ? (d.type === 'save' ? 'Gestopt' : 'Geblokt') : ACTION_META[d.type as keyof typeof ACTION_META].label
+  const base = stop ? (d.type === 'save' ? 'Gestopt' : 'Geblokt') : d.type === 'goal' ? 'Goal' : ACTION_META[d.type as keyof typeof ACTION_META].label // het scherm toont "Goal #7"
   const label = `${base}${who.teamId === ownTeamId ? '' : ' (tegen)'}`.slice(0, 24)
   const shooter =
     stop || typeof saved.x !== 'number' || typeof saved.y !== 'number'
@@ -284,5 +301,5 @@ export function secondScreenShot(
         ? POSITION_POINT[d.position]
         : undefined
       : { x: saved.x, y: saved.y }
-  return { number: who.number, label, ...(shooter ? { shooter } : {}) }
+  return { number: who.number, label, ...(shownName(who.name) ? { name: shownName(who.name) } : {}), ...(shooter ? { shooter } : {}) }
 }

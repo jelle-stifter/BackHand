@@ -96,6 +96,7 @@ export default function SeasonPage() {
     ...new Set(matches.flatMap((m) => [m.homeTeamId, m.awayTeamId])),
   ]
   const versus = ownVersusOpponent(results)
+  const playedCount = results.filter((r) => r.played).length
 
   function exportCsv() {
     downloadText(
@@ -166,7 +167,7 @@ export default function SeasonPage() {
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-3" aria-label="Samenvatting">
-            <SummaryCard label="Wedstrijden" value={String(selected.length)} />
+            <SummaryCard label="Gespeelde wedstrijden" value={String(playedCount)} />
             {teamId ? (
               <>
                 <SummaryCard
@@ -186,7 +187,7 @@ export default function SeasonPage() {
                 />
                 <SummaryCard
                   label="Gemiddeld per wedstrijd"
-                  value={`${(versus.for / Math.max(selected.length, 1)).toFixed(1)} – ${(versus.against / Math.max(selected.length, 1)).toFixed(1)}`}
+                  value={`${(versus.for / Math.max(playedCount, 1)).toFixed(1).replace('.', ',')} – ${(versus.against / Math.max(playedCount, 1)).toFixed(1).replace('.', ',')}`}
                 />
               </>
             )}
@@ -215,10 +216,10 @@ export default function SeasonPage() {
                       <td className="font-semibold">{teamName(r.homeTeamId)}</td>
                       <td className="font-semibold">{teamName(r.awayTeamId)}</td>
                       <td className="text-center font-bold tabular-nums">
-                        {r.homeGoals} – {r.awayGoals}
+                        {r.played ? `${r.homeGoals} – ${r.awayGoals}` : 'nog niet gespeeld'}
                       </td>
                       <td className="text-center tabular-nums">
-                        {r.ownGoals} tegen {r.opponentGoals}
+                        {r.played ? `${r.ownGoals} tegen ${r.opponentGoals}` : '–'}
                       </td>
                       <td className="text-center tabular-nums text-slate-600">
                         {r.half ? `${r.half.home} – ${r.half.away}` : '–'}
@@ -254,7 +255,7 @@ export default function SeasonPage() {
           </section>
 
           <section className="card" aria-label="Spelers">
-            <h3 className="section-title mb-2">Spelers (totalen over {selected.length} wedstrijd{selected.length === 1 ? '' : 'en'})</h3>
+            <h3 className="section-title mb-2">Spelers (totalen over {playedCount} wedstrijd{playedCount === 1 ? '' : 'en'})</h3>
             <TotalsTable
               rows={sortedRows.map((r) => {
                 const p = byId.get(r.playerId)
@@ -275,7 +276,7 @@ export default function SeasonPage() {
             />
             <p className="mt-2 text-xs text-slate-500">
               "Wedstr." telt de wedstrijden waarin de speler minstens één actie
-              heeft. Totaal goals: {sortedRows.reduce((s, r) => s + totalGoals(r.totals), 0)}.
+              heeft. Totaal doelpunten: {sortedRows.reduce((s, r) => s + totalGoals(r.totals), 0)}.
             </p>
           </section>
 

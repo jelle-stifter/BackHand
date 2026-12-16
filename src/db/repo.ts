@@ -1,4 +1,4 @@
-import { db as defaultDb, type PivotalDB } from './schema'
+import { db as defaultDb, type BackhandDB } from './schema'
 import { buildDemo } from '../lib/demo'
 import { KEEPER_FACED_TYPES } from '../lib/actions'
 import { POSITION_POINT, normalizePosition } from '../lib/positions'
@@ -16,11 +16,17 @@ import {
   type TodoField,
   type Timeout,
 } from '../types'
+import { removeStaff } from '../lib/prep'
 
 const uid = () => crypto.randomUUID()
 
-export function createRepo(db: PivotalDB = defaultDb) {
+export function createRepo(db: BackhandDB = defaultDb) {
   // Shirt numbers must be unique per team: keyboard entry selects by number.
+  const assertValidNumber = (number: number) => {
+    if (!Number.isInteger(number) || number < 0 || number > 99)
+      throw new Error('Rugnummer moet tussen 0 en 99 liggen.')
+  }
+
   async function assertFreeNumber(
     teamId: string,
     number: number,
@@ -34,6 +40,28 @@ export function createRepo(db: PivotalDB = defaultDb) {
     if (clash > 0)
       throw new Error(`Speler ${number} is al ingevoerd.`)
   }
+
+  async function assertFreeTeamName(name: string, exceptId?: string) {
+    const wanted = name.trim().toLowerCase()
+    const clash = await db.teams
+      .filter((t) => t.id !== exceptId && t.name.trim().toLowerCase() === wanted)
+      .count()
+    if (clash > 0) throw new Error(`Er is al een team met de naam "${name}".`)
+  }
+
+  /** "Nog invullen" marks that an action of this type can still have. */
+  const todoApplies = (field: TodoField, type: ActionType) =>
+    field === 'keeper'
+      ? KEEPER_FACED_TYPES.includes(type)
+      : field === 'schutter'
+        ? type === 'save' || type === 'block'
+        : field === 'assist'
+          ? type === 'goal'
+          : field === 'positie'
+            ? ['goal', 'penalty_goal', 'shot', 'off_target', 'save', 'block'].includes(type)
+            : field === 'fouled' || field === 'fouler'
+              ? type.startsWith('penalty_')
+              : true
 
   /** Full name + abbreviation of a typed position; throws a clear message when unknown. */
   function withPosition<T extends { position?: string; positionCode?: PlayerPositionCode }>(p: T): T {
@@ -80,8 +108,14 @@ export function createRepo(db: PivotalDB = defaultDb) {
           const ids = d.matches.map((m) => m.id)
           await db.actions.where('matchId').anyOf(ids).delete()
           await db.matches.bulkDelete(ids)
-          await db.players.bulkDelete(d.players.map((p) => p.id))
-          await db.teams.bulkDelete(d.teams.map((t) => t.id))
+          // A match of your own against a demo team keeps that team and its players.
+          const inUse = new Set(
+            (await db.matches.toArray()).flatMap((m) => [m.homeTeamId, m.awayTeamId]),
+          )
+          await db.players.bulkDelete(d.players.filter((p) => !inUse.has(p.teamId)).map((p) => p.id))
+          const gone = d.teams.map((t) => t.id).filter((id) => !inUse.has(id))
+          await db.players.where('teamId').anyOf(gone).delete()
+          await db.teams.bulkDelete(gone)
         },
       )
     },
@@ -92,8 +126,20 @@ export function createRepo(db: PivotalDB = defaultDb) {
       await db.teams.add(team)
       return team
     },
+    /** For the form: refuses a name that exists; one transaction, so a double click cannot add it twice. */
+    async addUniqueTeam(name: string): Promise<Team> {
+      const team: Team = { id: uid(), name, schemaVersion: SCHEMA_VERSION }
+      await db.transaction('rw', db.teams, async () => {
+        await assertFreeTeamName(name)
+        await db.teams.add(team)
+      })
+      return team
+    },
     async renameTeam(id: string, name: string) {
-      await db.teams.update(id, { name })
+      await db.transaction('rw', db.teams, async () => {
+        await assertFreeTeamName(name, id)
+        await db.teams.update(id, { name })
+      })
     },
     async updateTeam(id: string, patch: Partial<Omit<Team, 'id'>>) {
       await db.teams.update(id, patch)
@@ -122,27 +168,63 @@ export function createRepo(db: PivotalDB = defaultDb) {
       })
     },
 
+    /** Staff with cards or suspensions stays: the match history shows their name. */
+    async deleteStaff(teamId: string, staffId: string) {
+      await db.transaction('rw', db.teams, db.actions, async () => {
+        if ((await db.actions.filter((a) => a.staffId === staffId).count()) > 0)
+          throw new Error('Dit staflid heeft kaarten of straffen in een wedstrijd')
+        const team = await db.teams.get(teamId)
+        if (team) await db.teams.update(teamId, { staff: removeStaff(team.staff, staffId) })
+      })
+    },
+
     // Players
     async addPlayer(p: Omit<Player, 'id' | 'schemaVersion'>): Promise<Player> {
-      await assertFreeNumber(p.teamId, p.number)
-      const player: Player = { ...withPosition(p), id: uid(), schemaVersion: SCHEMA_VERSION }
-      await db.players.add(player)
-      return player
+      assertValidNumber(p.number)
+      return db.transaction('rw', db.players, async () => {
+        await assertFreeNumber(p.teamId, p.number)
+        const player: Player = { ...withPosition(p), id: uid(), schemaVersion: SCHEMA_VERSION }
+        await db.players.add(player)
+        return player
+      })
     },
     async updatePlayer(id: string, patch: Partial<Omit<Player, 'id'>>) {
-      const current = await db.players.get(id)
-      if (!current) throw new Error('Speler niet gevonden')
-      await assertFreeNumber(
-        patch.teamId ?? current.teamId,
-        patch.number ?? current.number,
-        id,
-      )
-      await db.players.update(id, withPosition(patch))
+      await db.transaction('rw', db.players, async () => {
+        const current = await db.players.get(id)
+        if (!current) throw new Error('Speler niet gevonden')
+        if (patch.number !== undefined && patch.number !== current.number) assertValidNumber(patch.number)
+        await assertFreeNumber(
+          patch.teamId ?? current.teamId,
+          patch.number ?? current.number,
+          id,
+        )
+        await db.players.update(id, withPosition(patch))
+      })
     },
     async deletePlayer(id: string) {
-      const used = await db.actions.where('playerId').equals(id).count()
-      if (used > 0) throw new Error('Speler heeft acties in een wedstrijd')
-      await db.players.delete(id)
+      await db.transaction('rw', db.players, db.matches, db.actions, async () => {
+        const used = await db.actions
+          .filter((a) => [a.playerId, a.assistId, a.shooterId, a.goalkeeperId, a.fouledId, a.foulerId].includes(id))
+          .count()
+        if (used > 0) throw new Error('Speler heeft acties in een wedstrijd')
+        await db.players.delete(id)
+        // Not on court or in the preparation any more either.
+        for (const m of await db.matches.toArray()) {
+          const patch: Partial<Match> = {}
+          const gk = m.activeGoalkeeper ?? {}
+          if (gk.home === id || gk.away === id)
+            patch.activeGoalkeeper = {
+              home: gk.home === id ? undefined : gk.home,
+              away: gk.away === id ? undefined : gk.away,
+            }
+          if (m.penaltyTakers?.includes(id)) patch.penaltyTakers = m.penaltyTakers.filter((x) => x !== id)
+          if (m.absent?.[id]) {
+            const { [id]: _, ...rest } = m.absent
+            patch.absent = rest
+          }
+          if (Object.keys(patch).length > 0) await db.matches.update(m.id, patch)
+        }
+      })
     },
 
     // Matches
@@ -193,7 +275,18 @@ export function createRepo(db: PivotalDB = defaultDb) {
       await db.transaction('rw', db.matches, async () => {
         const m = await db.matches.get(matchId)
         if (!m) throw new Error('Wedstrijd niet gevonden')
-        await db.matches.update(matchId, { timeouts: [...(m.timeouts ?? []), timeout] })
+        // A double tap is one timeout.
+        const double = m.timeouts?.some(
+          (t) =>
+            t.teamId === timeout.teamId &&
+            t.period === timeout.period &&
+            t.clockMs === timeout.clockMs &&
+            Date.now() - (t.createdAt ?? 0) < 2000,
+        )
+        if (double) return
+        await db.matches.update(matchId, {
+          timeouts: [...(m.timeouts ?? []), { createdAt: Date.now(), ...timeout }],
+        })
       })
     },
     async deleteMatch(id: string) {
@@ -286,6 +379,8 @@ export function createRepo(db: PivotalDB = defaultDb) {
           | 'shooterId'
           | 'assistId'
           | 'todo'
+          | 'fouledId'
+          | 'foulerId'
           | 'x'
           | 'y'
           | 'bounce'
@@ -321,6 +416,14 @@ export function createRepo(db: PivotalDB = defaultDb) {
       }
       // A position code gets its representative spot (heatmaps), unless a spot was given.
       const finalType = patch.type ?? current.type
+      // Another type: marks it cannot have would stay "nog invullen" for ever.
+      if (finalType !== current.type) {
+        const todo = ('todo' in next ? next.todo : current.todo)?.filter((f) => todoApplies(f, finalType))
+        next.todo = todo?.length ? todo : undefined
+      }
+      // Nobody assists their own goal.
+      const assist = 'assistId' in next ? next.assistId : current.assistId
+      if (assist && assist === (next.playerId ?? current.playerId)) next.assistId = undefined
       if (
         patch.position !== undefined &&
         patch.x === undefined &&
@@ -347,6 +450,19 @@ export function createRepo(db: PivotalDB = defaultDb) {
         : [last.id]
       await db.actions.bulkDelete(ids)
       return last
+    },
+    /** "Ongedaan maken": removes what was done last, an action (group) or a timeout. */
+    async undoLast(matchId: string): Promise<'action' | 'timeout' | undefined> {
+      const match = await db.matches.get(matchId)
+      const timeouts = match?.timeouts ?? []
+      const timeout = timeouts[timeouts.length - 1]
+      const actions = await db.actions.where('matchId').equals(matchId).toArray()
+      const lastAction = Math.max(0, ...actions.map((a) => a.createdAt))
+      if (timeout && (timeout.createdAt ?? 0) >= lastAction) {
+        await db.matches.update(matchId, { timeouts: timeouts.slice(0, -1) })
+        return 'timeout'
+      }
+      return (await this.undoLastAction(matchId)) ? 'action' : undefined
     },
   }
 }

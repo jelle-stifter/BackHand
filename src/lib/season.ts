@@ -1,11 +1,17 @@
+import { matchStarted } from './live'
 import { ownSide } from './ownTeam'
-import { emptyTotals, score, scoreByPeriod, type Totals } from './stats'
+import { playerTotals, score, scoreByPeriod, type Totals } from './stats'
 import type { Action, Match } from '../types'
 
 /**
  * Handball season runs August to July: 2020-09-12 and 2021-03-01 are both
  * season "2020-2021". Input is an ISO date (yyyy-mm-dd).
  */
+/** Oldest first; matches on the same day follow their start time. */
+export function byDateTime(a: Pick<Match, 'date' | 'time'>, b: Pick<Match, 'date' | 'time'>): number {
+  return a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '')
+}
+
 export function seasonOf(date: string): string {
   const [y, m] = date.split('-').map(Number)
   return m >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`
@@ -35,7 +41,7 @@ export function filterSeasonMatches(
           m.homeTeamId === teamId ||
           m.awayTeamId === teamId),
     )
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort(byDateTime)
 }
 
 export interface PlayerSeasonRow {
@@ -50,21 +56,20 @@ export function seasonPlayerRows(
   matchIds: Set<string>,
   actions: Action[],
 ): PlayerSeasonRow[] {
-  const rows = new Map<string, { totals: Totals; matches: Set<string> }>()
-  for (const a of actions) {
-    if (!matchIds.has(a.matchId)) continue
-    const r = rows.get(a.playerId) ?? {
-      totals: emptyTotals(),
-      matches: new Set<string>(),
+  const selected = actions.filter((a) => matchIds.has(a.matchId))
+  // Matches per player: own actions, assists on a goal and stopped shots.
+  const played = new Map<string, Set<string>>()
+  for (const a of selected)
+    // The same fields as on the player page: being fouled or in goal also means you played.
+    for (const id of [a.playerId, a.assistId, a.fouledId, a.foulerId, a.goalkeeperId, a.type === 'save' || a.type === 'block' ? a.shooterId : undefined]) {
+      if (!id) continue
+      played.set(id, (played.get(id) ?? new Set<string>()).add(a.matchId))
     }
-    r.totals[a.type]++
-    r.matches.add(a.matchId)
-    rows.set(a.playerId, r)
-  }
-  return [...rows.entries()].map(([playerId, r]) => ({
+  // Same totals as the match statistics; skipped players and staff get no row.
+  return [...playerTotals(selected)].map(([playerId, totals]) => ({
     playerId,
-    matches: r.matches.size,
-    totals: r.totals,
+    matches: played.get(playerId)?.size ?? 0,
+    totals,
   }))
 }
 
@@ -73,6 +78,8 @@ export type ResultLetter = 'W' | 'G' | 'V' // winst, gelijk, verlies
 export interface MatchResult {
   matchId: string
   date: string
+  /** False for a match that is only planned: no result, not counted in averages. */
+  played: boolean
   homeTeamId: string
   awayTeamId: string
   homeGoals: number
@@ -97,12 +104,13 @@ export function matchResults(
     const own = actions.filter((a) => a.matchId === m.id)
     const s = score(own, m.homeTeamId, m.awayTeamId)
     const half =
-      m.format === 2 && own.some((a) => a.period >= 2)
+      m.format === 2 && (m.currentPeriod >= 2 || own.some((a) => a.period >= 2))
         ? scoreByPeriod(own, m.homeTeamId, m.awayTeamId, 1)[0]
         : null
     const r: MatchResult = {
       matchId: m.id,
       date: m.date,
+      played: matchStarted(m, own.length),
       homeTeamId: m.homeTeamId,
       awayTeamId: m.awayTeamId,
       homeGoals: s.home,
@@ -111,7 +119,7 @@ export function matchResults(
       opponentGoals: ownSide(m) === 'home' ? s.away : s.home,
       half,
     }
-    if (teamId !== undefined) {
+    if (teamId !== undefined && r.played) {
       const isHome = m.homeTeamId === teamId
       r.goalsFor = isHome ? s.home : s.away
       r.goalsAgainst = isHome ? s.away : s.home

@@ -355,7 +355,12 @@ export function buildActions(spec: FlowSpec, a: Answers, ctx: FlowContext): Acti
           foulerId: id(a.fouler) || undefined,
           position: a.outcome === 'goal' ? 'P' : undefined,
           goalkeeperId: keeper,
-          todo: todo([skipped(a.taker), 'speler'], [keeperTodo, 'keeper']),
+          todo: todo(
+            [skipped(a.taker), 'speler'],
+            [keeperTodo, 'keeper'],
+            [skipped(a.fouled), 'fouled'],
+            [skipped(a.fouler), 'fouler'],
+          ),
         },
       ]
       if (a.outcome === 'stop' && a.after === 'rebound' && a.shooter) {

@@ -419,6 +419,7 @@ export function buildDemo(date: string, now: number): DemoData {
       away: keeperOf(cfg.away).id,
     },
     homeAttacksRight: false,
+    finishedAt: Date.parse(`${daysBefore(date, cfg.daysBefore)}T18:00:00`),
     schemaVersion: SCHEMA_VERSION,
   }))
   const actions = MATCHES.flatMap((cfg, i) => generate(cfg, i))

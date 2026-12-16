@@ -5,7 +5,7 @@ OPDRACHT: TABLET-LIVE-PAGINA, SCORESTROMEN EN WEDSTRIJDVOORBEREIDING
 Vervang in de Backhand-app (handbalstatistiek-PWA voor club HVM) de oude live-pagina door een nieuwe tablet-live-pagina, breid de scoringsflows, de wedstrijdvoorbereiding en de teamrollen uit, en pas overzicht, heatmap en spelerspagina aan. De coach scoort live langs de lijn op een tablet, dus snelheid en grote aanraakdoelen zijn het doel.
 
 ## Context
-- Repo: github.com/jelle-stifter/Pivotal (app heet Backhand, repo/pakket heet nog pivotal). Stack: Vite 8, React 19, TypeScript, Tailwind 4, Dexie 4 (IndexedDB), vite-plugin-pwa, Supabase (Postgres, RLS, Google-login). Hash-routing: #/home, #/matches, #/match/:id, #/stats/:id, #/teams, #/season, #/account, #/login.
+- Repo: github.com/jelle-stifter/BackHand. Stack: Vite 8, React 19, TypeScript, Tailwind 4, Dexie 4 (IndexedDB), vite-plugin-pwa, Supabase (Postgres, RLS, Google-login). Hash-routing: #/home, #/matches, #/match/:id, #/stats/:id, #/teams, #/season, #/account, #/login.
 - Offline-first: elke wijziging gaat eerst naar Dexie. Dexie-hooks zetten wijzigingen in een outbox, die elke 15 s naar Supabase gaat (src/lib/syncEngine.ts, src/lib/sync.ts). Supabase slaat rijen op als data-jsonb. Rechten: coach, assistent, speler; spelers zien alleen hun eigen team en nooit het live-scherm (src/lib/access.ts, src/lib/cloud.ts, supabase/schema.sql en 002 t/m 006).
 - Bestaand: 17 actietypes in src/types.ts (ACTION_TYPES), src/lib/actions.ts, stats.ts, analysis.ts, csv.ts, heat.ts, Court.tsx, 151 vitest-tests, README.md (verouderd), PROJECT-SAMENVATTING.txt, DEMO.txt, Scope.txt (leeg).
 

@@ -16,6 +16,7 @@ export default function ShotCard({
   players,
   detail,
   stand,
+  readOnly = false,
 }: {
   action: Action
   /** Running score right after this action, e.g. "5–4". */
@@ -23,6 +24,7 @@ export default function ShotCard({
   players: Player[] // players of the shooting team
   /** True when something (cell, bounce, line, note) is filled in. */
   detail: boolean
+  readOnly?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [playerId, setPlayerId] = useState(action.playerId)
@@ -89,7 +91,7 @@ export default function ShotCard({
           )}
         </span>
       </div>
-      {!editing && (
+      {!editing && !readOnly && (
         <button
           className="btn no-print"
           onClick={open}

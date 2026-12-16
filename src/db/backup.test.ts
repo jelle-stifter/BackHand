@@ -1,14 +1,14 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { PivotalDB } from './schema'
+import { BackhandDB } from './schema'
 import { createRepo } from './repo'
 import { backupFileName, createBackup, parseBackup, restoreBackup } from './backup'
 
-let db: PivotalDB
+let db: BackhandDB
 let repo: ReturnType<typeof createRepo>
 
 beforeEach(() => {
-  db = new PivotalDB(`test-${Math.random()}`)
+  db = new BackhandDB(`test-${Math.random()}`)
   repo = createRepo(db)
 })
 
@@ -18,7 +18,7 @@ describe('backup', () => {
     const before = await createBackup(db, new Date('2026-11-08T10:00:00Z'))
     const text = JSON.stringify(before)
 
-    const other = new PivotalDB(`test-${Math.random()}`)
+    const other = new BackhandDB(`test-${Math.random()}`)
     await restoreBackup(other, parseBackup(text))
     const after = await createBackup(other, new Date('2026-11-08T10:00:00Z'))
     expect(after).toEqual(before)
@@ -27,7 +27,7 @@ describe('backup', () => {
 
   it('restore replaces existing data', async () => {
     await repo.addTeam('Oud')
-    const other = new PivotalDB(`test-${Math.random()}`)
+    const other = new BackhandDB(`test-${Math.random()}`)
     await createRepo(other).addTeam('Nieuw')
     const backup = await createBackup(other)
     await restoreBackup(db, backup)
@@ -39,11 +39,16 @@ describe('backup', () => {
     expect(() => parseBackup('nope')).toThrow('geen geldig')
     expect(() => parseBackup('{"app":"x"}')).toThrow('geen Backhand')
     expect(() =>
-      parseBackup('{"app":"pivotal","schemaVersion":99}'),
+      parseBackup('{"app":"backhand","schemaVersion":99}'),
     ).toThrow('nieuwere versie')
     expect(() =>
-      parseBackup('{"app":"pivotal","schemaVersion":1,"teams":[{}]}'),
+      parseBackup('{"app":"backhand","schemaVersion":1,"teams":[{}]}'),
     ).toThrow('ongeldig item')
+  })
+
+  it('still accepts backups made under the old app name', async () => {
+    const old = { ...(await createBackup(db)), app: 'pivotal' }
+    expect(parseBackup(JSON.stringify(old)).app).toBe('backhand')
   })
 
   it('builds a dated file name', () => {

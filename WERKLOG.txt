@@ -451,3 +451,329 @@ UPDATE 5 DECEMBER 2026 (4) - Wensen van Robin: schotbeelden per speler over elka
 UPDATE 5 DECEMBER 2026 (5) - Gecommit en gepusht
 - Schotbeelden en tweede scherm bij elk schot: BackHand (branch poc-ipad) en BackHand-Test (main, nieuwe build) bijgewerkt.
 - Kaart/stick (E:/F:) nog niet bijgewerkt; poc-ipad nog niet in main.
+
+
+UPDATE 5 DECEMBER 2026 (6) - Klantversie: BackHand-Test bevat nu ook het tweede scherm
+- BackHand-Test (main): poc-ipad (zonder certs/data/node_modules), setup-klant.ps1 (installeert Node + mkcert, maakt certificaat,
+  firewall, zet rootCA-voor-iPad.pem op het bureaublad), Start-alles.bat (server + app), KLANT-OPZET.md, LEESMIJ aangevuld.
+- poc-ipad/setup-cert.ps1: certificaat nu voor ALLE IPv4-adressen van de pc (wifi en ethernet), niet alleen ethernet.
+- Getest: setup-klant.ps1 in een kopie (certificaat gemaakt, server start met dat certificaat). Niet getest: schone pc zonder
+  Node/mkcert (winget), iPad/Safari, firewall zonder beheerder (script waarschuwt).
+
+
+UPDATE 5 DECEMBER 2026 (7) - Stop: meteen het schotbeeld invullen in de app
+- Wat: na een Stop (keeper, schutter, positie ingevuld) opent direct het venster "Schotbeeld van de stop": baltraject tekenen,
+  stuit tikken en het vak in het doel (3x3) kiezen, met Opslaan of Overslaan. De schietpositie staat als stip (uit de positiekeuze);
+  een getekend baltraject begint bij de schutter. Opgeslagen als goalCell/bounce/path in de Stop-actie (x/y bewust niet: ander vlak).
+  Zichtbaar in de Schotbeelden (rood) in het rapport en op de spelerspagina.
+- Bestanden: src/components/live/StopShotCard.tsx (nieuw), FlowSheet.tsx (venster na opslaan, melding wacht tot dat klaar is).
+- Getest: tsc, 340 unit tests, build; in de browser: stop registreren, venster verschijnt, vak + stuit opgeslagen in de actie.
+- Niet getest: tekenen met een vinger op een tablet; Block en 7m-stop hebben dit venster niet (alleen Stop). Er is geen unit test voor het venster.
+- Open: app\site bijgewerkt maar NIET gecommit/gepusht; BackHand-Test en kaart/stick niet bijgewerkt. Het tweede scherm krijgt bij een stop ook nog steeds het formulier (dubbel invullen kan; wat het laatst wordt opgeslagen telt per onderdeel).
+
+
+UPDATE 5 DECEMBER 2026 (7) - rootCA.pem naar Robin gemaild
+- Wat: het openbare mkcert-certificaat (rootCA.pem, geen sleutel) is per mail naar Robin gestuurd, met uitleg om het op iPad
+  of Samsung-tablet te installeren. Waarom: tweede scherm op een tablet via https://<ip-van-de-laptop>:8443/ipad.
+- Advies gegeven: Samsung makkelijker voor het certificaat (USB-kopie), iPad betrouwbaarder voor een kabel zonder router
+  (169.254-adres). Bij nieuw IP: setup-cert.ps1 opnieuw + server herstarten.
+- Niet getest: iPad/Samsung met dit certificaat; kabelverbinding zonder router.
+
+
+UPDATE 5 DECEMBER 2026 (8) - Certificaat opnieuw gemaild als .crt
+- Wat: iPad kon rootCA.pem niet als profiel installeren (iOS herkent .pem niet goed). Zelfde certificaat opnieuw naar Robin
+  gestuurd als rootCA.crt. Niet getest of de .crt wel installeert.
+- Plan B als dit ook faalt: certificaat via de server aanbieden op een http-poort (zonder certificaat), of .mobileconfig maken.
+
+
+UPDATE 5 DECEMBER 2026 (8) - Schotbeeld na een stop teruggedraaid; naam van de speler op het tweede scherm
+- Het venster "Schotbeeld van de stop" in de app (blok 7) is WEER VERWIJDERD op verzoek van Jelle (StopShotCard.tsx weg, FlowSheet.tsx terug).
+- Nieuw: staat er een echte naam bij een speler, dan staat die op het tweede scherm in de kop en in de lijsten (bv. "Goal #7 Sem Bakker").
+  Standaardnamen ("Speler 9", bij tegenstanders die alleen met nummer zijn toegevoegd) of lege namen worden niet getoond.
+- Bestanden: secondScreen.ts (shownName, name in bericht), FlowSheet.tsx, poc-ipad: server.js (naam gecontroleerd), store.js, public/ipad.js, tests.
+- Getest: tsc, unit tests, build, poc-test 42/42. Niet getest: op de echte iPad/Pi.
+
+
+UPDATE 5 DECEMBER 2026 (9) - Spelerslijst HVM op BackHand-Test
+- HVM-spelers.txt en HVM-spelers-import.txt (voornamen, rugnummer, positie) staan nu ook in BackHand-Test (en in de Mac-zip). Beide repos zijn publiek; de lijst stond al in de BackHand-repo.
+
+
+UPDATE 5 DECEMBER 2026 (10) - Live scherm: tik op een speler bij de topscorers voor al zijn schotbeelden
+- Wat: in het tabelletje met topscorers (rechts op het live-scherm, tegenstander en eigen team) is elke speler nu een knop. Tik erop: venster met
+  alle schotbeelden van die speler (zwart = doelpunt, rood = gestopt of naast) en het doel met 3x3 vakken. Knoppen: Deze wedstrijd / Alle wedstrijden,
+  en soort schot (veld, penalty, break, SMU). Sluiten met de knop, Escape of naast het venster tikken.
+- Bestanden: src/components/live/PlayerShotsDialog.tsx (nieuw), LivePanels.tsx (rijen als knop), LivePage.tsx (actions meegeven).
+- Getest: tsc, 341 unit tests, build, in de browser (speler #9: 11 schoten, 7 goals). Niet getest: op een tablet met de vinger.
+- Let op: alleen spelers die in de topscorerlijst staan (minstens 1 doelpunt) zijn te kiezen; een speler zonder doelpunt staat er niet.
+
+
+UPDATE 6 DECEMBER 2026 - Tweede scherm zonder certificaat (gewone http)
+- Wat: de server luistert nu ook op gewone http (poort 8080, HTTP_PORT) naast https (8443, alleen als certs bestaan). Zonder certs alleen http. iPad opent
+  http://<naam>.local:8080/ipad: geen mkcert, geen rootCA op de iPad, geen profiel nodig. De app probeert eerst ws://localhost:8080, daarna wss://localhost:8443.
+- Waarom: certificaat installeren was te omslachtig bij een klant/iPad.
+- Bestanden: poc-ipad/server.js (tweede http-server, certs optioneel, printUrls), poc-ipad/test.mjs (45 tests), src/lib/secondScreen.ts (twee adressen).
+  Klantversie (BackHand-Test): setup-klant.ps1 / setup-klant-mac.command / Start-alles(.bat, -mac.command) zonder mkcert; KLANT-OPZET.md, LEES-MIJ-MAC.txt, temp/UPDATE-MAC.md herschreven.
+- Getest: tsc, 341 unit tests, poc-test 45/45 (http, ws over http), build; in de browser verbindt de app via ws (knop: verbonden). Niet getest: iPad/Safari via http,
+  Mac-scripts, Windows-firewall voor poort 8080 (regel moet nog gezet worden: netsh advfirewall firewall add rule name="poc-ipad 8080" dir=in action=allow protocol=TCP localport=8080 profile=any, als beheerder).
+- Open: de Pi-opstart gebruikt nog https/8443 en blijft werken zolang certs bestaan; Safari toont "Niet beveiligd" bij http (normaal).
+
+
+UPDATE 7 DECEMBER 2026 - Testronde (/app-tester): alleen testen, GEEN code aangepast
+- Wat: app getest op localhost:5173 in een aparte testbrowser (Playwright) en code gelezen. 42 punten: 25 bugs, 17 gebruiksgemak.
+  341 unit tests slagen. Niet gebouwd (niets gewijzigd).
+- KRITIEK: (1) live-scherm onbruikbaar op 1024-1180 px breed (knoppen 16-34 px, tekst door elkaar); (2) telefoon/staand:
+  knoppen staan onder de hele geschiedenis; (3) sync-risico's uit REVIEW.txt 1.1-1.5 staan nog in de code (niet opnieuw getest).
+- HOOG: rugnummer wijzigen springt/draait terug; ongeldig nummer (500, 999) wordt opgeslagen; Ongedaan maken na timeout wist
+  een eerdere actie (timeout niet te verwijderen); helft +/- zet klok op 30:00 zonder vraag; seizoen telt assists uit
+  live niet; speler met assist is te verwijderen; positie leegmaken in Actie aanpassen doet niets; wedstrijd niet te
+  bewerken; team/tijd/helft van een actie niet te corrigeren.
+- MIDDEL: zoekveld blijft staan bij volgende stap; Ongedaan maken werkt op beeindigde wedstrijd; ongeldige nieuwe speler
+  zonder melding; "?"-rij in seizoen; "Technische fout" telt ook passfout/balverlies; bij 7m overgeslagen fout-speler niet in
+  Nog invullen; tweede scherm zonder beveiliging; tweede scherm weigert rugnummer 0 stil; dubbele teamnamen; lange namen
+  breken layout; rapport print 3 pagina's i.p.v. 2; rode kaart-speler nog kiesbaar; Voorbereiding dicht na start; menu op
+  telefoon; klok telt af maar geschiedenis telt op; dialogen niet met Escape; import-feedback; back-up terugzetten met 1 OK;
+  verschillende namen voor dezelfde actie.
+- LAAG: tekst "3 derden"; "HVM speelt" vast; "ook online" zonder account; punt/komma; "+0"; kolom Indeling; demo niet
+  afgerond; melding over knop; as scoreverloop; brede seizoentabel; geen h1.
+- Niet getest: inloggen/Supabase/sync, offline/PWA-installatie, echt tablet/iPad/Pi, aanraaktekenen.
+- Bijwerking: tweede-scherm-server stond aan; 3 testmeldingen (#7) staan in poc-ipad/data/goals.jsonl. Testbrowser-data is
+  gewist door de test van back-up terugzetten en daarna opnieuw met demo gevuld (eigen Chrome-data niet aangeraakt).
+- Screenshots: .playwright-mcp/ (niet in git). Kaart/stick niet bijgewerkt (niets gewijzigd).
+
+
+UPDATE 7 DECEMBER 2026 (2) - Bugs uit de testronde opgelost
+- Waarom: Jelle vroeg alle bugs te fixen. Gebruiksgemak-punten zijn NIET aangepakt.
+- Live-scherm: drie indelingen (smal: knoppen eerst, panelen eronder; vanaf 1024 px: geschiedenis + knoppen vullen
+  het scherm, topscorers/fouten eronder; vanaf 1280 px: alle zes kolommen, iets smallere zijkolommen).
+- Rugnummer: wijzigen blijft staan, alleen 0-99, melding bij ongeldige/lege nieuwe speler.
+- Ongedaan maken haalt nu ook een timeout weg als die het laatst kwam; uit bij een beeindigde wedstrijd.
+- Helft wisselen bewaart de klok per helft (Match.periodClock) en vraagt eerst als de klok loopt.
+- Seizoen telt assists, geen "?"-rij; speler met assist/schutter/keeper/fout is niet te verwijderen.
+- Positie leegmaken werkt; 7m overgeslagen foutspelers staan in Nog invullen en zijn in te vullen.
+- Zoekveld leeg bij elke stap; dubbele teamnamen geweigerd (alleen op Teams-pagina), max 40 tekens, lange namen breken af.
+- Rapport print weer 2 pagina's (Schotbeelden alleen op scherm) en wacht op de spelers.
+- Teksten: "3 derden" weg, "ook online" alleen met online team, voorsprong +0 weg, komma als decimaalteken.
+- Sync: "Upload naar online" voegt alleen toe (wist/overschrijft niets meer); back-up terugzetten wist niets online;
+  wijzigingen tijdens uitgelogd zijn komen in de wachtrij; waarschuwing bij uitloggen met wachtrij; wachtrij van een
+  ander account wordt niet geupload.
+- Tweede scherm (poc-ipad/server.js): alleen de laptop zelf mag doelpunten insturen; rugnummer 0 uit de app mag.
+  Server moet opnieuw gestart worden om dit te gebruiken.
+- Bestanden: src (LivePage, TeamsPage, SheetPage, ActionEditor, FlowSheet, repo, schema, backup, sync, syncEngine,
+  membershipCache, season, clock, history, flows, analysis, types e.a.), nieuw src/lib/bugfixes.test.ts, poc-ipad/server.js,
+  app/site (nieuwe build).
+- Getest: build, 349 unit tests, poc-test 45/45, in de testbrowser: live-scherm op 390-1440 px, rugnummers, timeout,
+  helftklok, 7m Nog invullen, rapport-PDF 2 pagina's. Niet getest: sync tegen Supabase, echte tablet/iPad/Pi.
+- Niet opgelost: (a) verwijderingen komen niet aan op andere coach-apparaten (REVIEW 1.3, vraagt SQL-aanpassing en test
+  met twee apparaten); (b) tweede scherm: meekijken vanaf het netwerk kan nog (koppelcode breekt de Pi-autostart,
+  besluit Jelle); (c) label "Technische fout" telt ook passfout/balverlies: eerder bewust zo gekozen, niet gewijzigd.
+- Kaart/stick (E:/F:) niet aanwezig, niet bijgewerkt. BackHand-Test niet bijgewerkt.
+
+
+UPDATE 8 DECEMBER 2026 - Tweede testronde (alleen testen, niets aan de code veranderd)
+- Waarom: Jelle vroeg opnieuw de app te testen na de bugfixes.
+- Nieuw gevonden bugs: (hoog) beeindigde wedstrijd is na verlaten van het live-scherm niet meer te heropenen;
+  (hoog) "7m gekregen" en fouten bij een 7 meter tellen niet in statistieken/rapport/seizoen/CSV, wel op de spelerspagina;
+  (middel) spelerspagina toont twee verschillende schotpercentages; (middel) foutmelding rugnummer blijft staan in de
+  volgende stap; (laag) ongeldig rugnummer op Teams toont oude melding; (laag) Actie aanpassen valt op lage schermen
+  achter de bovenbalk; (laag) afwezige keeper als lege rij in keepertabel.
+- Nieuw gebruiksgemak: rode kaart geeft geen 2 minuten in de straflijst; Schotbeelden niet meer af te drukken;
+  tweede gele kaart zonder waarschuwing; knoppen lijken actief na einde; wachtrij van na uitloggen kan stil vervallen.
+- Getest: 349 unit tests, poc-test 45/45, offline herladen van de productiebuild. Niet getest: Supabase/sync, echte
+  tablet/iPad/Pi, installeren als app, tekenen met de vinger.
+- Alleen testgegevens in de testbrowser gewijzigd. Dit blok is niet gecommit.
+
+
+UPDATE 8 DECEMBER 2026 (2) - Openstaande punten in bugs.txt
+- Wat: nieuw bestand bugs.txt met alle 32 open punten (10 bugs, 22 gebruiksgemak). Waarom: Jelle wil ze onthouden.
+- Niets aan de code veranderd. Niet gecommit (repo is openbaar).
+
+UPDATE 8 DECEMBER 2026 (nacht) - Punten uit bugs.txt opgelost
+- Waarom: Jelle vroeg alles werkend te maken (testen, oplossen, herhalen).
+- Opgelost: beeindigde wedstrijd heropenen (knop bij Wedstrijden); "7m gekregen" en veroorzaakte fouten tellen overal;
+  een schotpercentage op de spelerspagina; foutmeldingen rugnummer; afwezige keeper geen lege rij; wedstrijd wijzigen
+  (datum, tijd, plaats, kleuren, thuis/uit, tegenstander voor de start); actie aanpassen met team, helft en tijd;
+  directe rode kaart geeft 2 minuten; waarschuwing bij speler met rood/blauw en bij tweede geel; Voorbereiding ook na
+  de start; vensters sluiten met Escape en blijven onder de menubalk; telefoonmenu op eigen rij; rode balk telt af
+  zoals de grote klok (geschiedenis zegt "gespeelde tijd"); knop "Schotbeelden afdrukken"; kopregel bij spelerslijst;
+  lege back-up wist niets; namen overal Doelpunt/Miss/Stop/Passfout; melding bij vervallen wachtrij; "Ons team speelt";
+  kolom Indeling alleen bij oude derden; demowedstrijden beeindigd; melding bovenin; uitleg onder scoreverloop;
+  seizoentabel "Minder kolommen"; h1 voor schermlezers.
+- Bestanden: src (App, index.css, pages, components, lib/stats/playerProfile/clock/actions/roster/demo/syncEngine),
+  nieuw components/Overlay.tsx en MatchEdit.tsx, lib/fixes2.test.ts, bugs.txt (nog 3 open), app/site (nieuwe build).
+- Getest: build, 354 unit tests, testbrowser (wedstrijd wijzigen, heropenen, actie aanpassen, Escape, telefoon 320-414).
+  Niet getest: Supabase/sync, echte tablet/iPad, afdrukken op papier.
+
+
+UPDATE 8 DECEMBER 2026 (nacht) - Testronde 3 en oplossingen
+- Wat: wedstrijdlijst op een telefoon als blokken (Wijzig/Voorbereiding vielen buiten beeld); lange plaatsnaam brak de
+  tabel (max. 60 tekens); ruststand ook zonder acties in de 2e helft; "goals" overal "doelpunten"; kop voor inlogscherm;
+  teamnaam in verwijdervraag; ruimte in de vergelijking van het rapport; thuis/uit omdraaien houdt de aanvalsrichting;
+  keeper bij het wisselen van team in Actie aanpassen.
+- Bestanden: MatchesPage, MatchEdit, StatsTables, ShotOverview, PlayerShotsDialog, SeasonPage, TeamsPage, ActionEditor,
+  App, season.ts, index.css, app/site.
+- Getest: build, 354 unit tests, testbrowser (wedstrijdflows, statistieken, rapport 2 pagina's, seizoen, teams, back-up,
+  donkere modus, telefoon).
+
+
+UPDATE 8 DECEMBER 2026 (nacht) - Testronde 4
+- Wat: donkere modus: open regel bij "Nog invullen" was onleesbaar; schotbeeldenvenster viel deels achter de menubalk.
+- Bestanden: index.css, live/PlayerShotsDialog.tsx, app/site.
+- Getest: build, 354 unit tests, testbrowser (voorbereiding, tweede scherm aan/uit, fouten- en schotvenster, rapport
+  aanvullen/bewerken, offline herladen).
+
+
+UPDATE 8 DECEMBER 2026 (nacht) - Testronde 5 (contrast licht en donker)
+- Wat: onleesbare tekst in de donkere modus opgelost: aantal doelpunten bij schotbeelden, teamkop in de spelerstabel,
+  doelvakken per keeper (doel blijft wit, tekst donker, "raak/schoten"), standvakje bij Nog invullen.
+- Bestanden: index.css (--brand-text), GoalGrid, ShotOverview, ReportSections, MatchReport/SheetPage, app/site.
+- Getest: build, 354 unit tests, automatische contrastmeting op alle schermen.
+
+
+UPDATE 8 DECEMBER 2026 - Naam Pivotal -> Backhand
+- Wat: oude naam vervangen in code (klasse BackhandDB), package.json/package-lock.json en docs; projectmap hernoemen van
+  Pivotal naar Backhand. Nieuwe back-ups hebben app "backhand"; oude back-ups ("pivotal") worden nog ingelezen.
+- Bewust niet gewijzigd: de IndexedDB-naam 'pivotal' (src/db/schema.ts), anders is opgeslagen data op apparaten niet
+  meer zichtbaar. Oude logbestanden in .playwright-mcp en app.zip zijn niet aangepast.
+- Bestanden: src/db/*, src/lib/csv.ts, package*.json, CLAUDE.md, PROJECT-SAMENVATTING.txt, Scope.txt, REVIEW.txt.
+- Getest: build, 355 unit tests. microSD/usbstick niet bijgewerkt (niet aangesloten).
+- Open: app\site nog niet vervangen door de nieuwe dist, nog niet gecommit/gepusht (wacht op akkoord).
+UPDATE 8 DECEMBER 2026 - Testronde /app-tester (29 punten opgelost, 5 rondes)
+Waarom: alle fouten zoeken die een gebruiker kan merken.
+Wat:
+- Dubbel klikken/tikken: geen dubbel rugnummer, team, wedstrijd of timeout; tweede tik beantwoordt niet de volgende
+  vraag op het live-scherm; spelerslijst importeren telt alleen wat echt is toegevoegd.
+- Actie van type veranderen: geen "Nog invullen" meer dat niet in te vullen is; nooit assist op eigen doelpunt.
+- Nieuw nummer tegenstander als laatste stap: melding en tweede scherm kennen de speler.
+- Teams: foute positie blijft niet staan, Enter slaat op, gekozen team leesbaar in donker thema, naam/positie
+  leesbaar op telefoon, een kolom op tablet staand.
+- Live: geschiedenis toont de volledige actienaam, Tab blijft in het venster, beeindigde wedstrijd claimt het
+  live-slot niet, juiste naam van de periode bij fouten.
+- Rapport: notities bewaard bij terugknop; telefoonweergave (stand, vergelijking, keuzeknoppen).
+- Wedstrijdenlijst als blokken tot 1100 px breed (tablet).
+- Overig: lid verwijderen vraagt bevestiging, keeper met alleen 7m-tegengoals op spelerspagina, verouderde teksten
+  (Overzicht, Statistieken, README), tabel 320 px.
+Bestanden: src/db/repo.ts, src/db/repoRaces.test.ts (nieuw), src/index.css, src/pages/*, src/components/*, README.md.
+Getest: npm run build ok, npm test 360/360, oxlint alleen de 5 oude waarschuwingen, browser (320-1440 px, licht en
+donker, offline, rapport 2 paginas, back-up terugzetten).
+Niet getest: Supabase inloggen/sync, echte tablet/iPad/Pi, vingertekenen.
+Open: app\site niet vervangen, niet gecommit of gepusht (wacht op akkoord).
+
+UPDATE 8 DECEMBER 2026 - Rode kaart geeft geen 2 minuten meer
+- Wat: directe rode kaart komt niet meer in de 2-minutenlijst; de speler is alleen uit de wedstrijd (blijft in de
+  spelerkeuze rood gemarkeerd). 3e keer 2 minuten: de 2 minuten lopen wel, met rode kaart erbij.
+- Waarom: wens van Jelle (draait de eerdere keuze "directe rode kaart geeft 2 minuten" terug).
+- Bestanden: src/lib/clock.ts, src/lib/fixes2.test.ts (verwachting aangepast aan de nieuwe regel).
+- Open: officiele IHF-regel 16:8 geeft bij diskwalificatie wel 2 min met een speler minder; zo nodig "2 Min" apart
+  aantikken. app\site niet vervangen, niet gecommit.
+
+UPDATE 8 DECEMBER 2026 - Promovideo gemaakt
+- Wat: staande video van 20 s over de app, met muziek (skill brag-slim), in "Claude Code Apps\brag-output"
+  (brag.mp4, brag.jpg, share-copy.txt). Echte schermen met verzonnen team- en spelersnamen.
+- Waarom: vraag van Jelle. Bestanden in de app zelf niet aangepast (alleen dit werklog).
+- Open: video noemt backhand.netlify.app; daar staat nog een oudere versie.
+
+UPDATE 8 DECEMBER 2026 - Website voor Backhand
+- Wat: losse Plus-site (een HTML-bestand) in "Claude Code Apps\backhand-website\backhand-plus.html", met echte
+  appschermen (verzonnen namen). Geen reviews, openingsuren of kaart (bestaan niet voor een app).
+- Waarom: vraag van Jelle (/website-builder). App zelf niet aangepast.
+- Open: formulieradres (Formspree), ondernemingsnummer invullen of weghalen, nog niet online gezet.
+
+8 DECEMBER 2026 - Website: knop "Open de app" weg
+- Wat: knop uit menu, hero en balk onderaan op telefoon gehaald. Hero-knop is nu "Bekijk de schermen". Waarom: vraag van Jelle.
+- Bestanden: backhand-website/work/build.py, backhand-website/backhand-plus.html. App niet aangepast.
+
+8 DECEMBER 2026 - Website: promovideo toegevoegd
+- Wat: sectie "Video" onder de woordenband, met link in het menu. Video zit in het HTML-bestand zelf (nu ongeveer 3,7 MB).
+- Waarom: vraag van Jelle. Bestanden: backhand-website/work/build.py, backhand-website/backhand-plus.html. App niet aangepast.
+- Getest: speelt af op 1440, 820 en 390 breed, niets buiten beeld. Geluid niet beluisterd.
+
+8 DECEMBER 2026 - Website: map "online" klaargezet voor Netlify
+- Wat: backhand-website/online/index.html (kopie van backhand-plus.html). Niets online gezet.
+
+8 DECEMBER 2026 - Tweede testronde (/app-tester) over app, poc-ipad en website
+- Wat: opnieuw downloaden wist korte teamnaam en staf niet meer; demo verwijderen laat teams staan die een eigen
+  wedstrijd gebruikt; ongespeelde wedstrijden tellen niet als gelijkspel; veld terug op "Nog invullen" komt in die
+  lijst; actie bewerken volgt het nieuwe type (schutter, keeper); verwijderde speler verdwijnt uit wedstrijden;
+  scoreverloop gebruikt de wedstrijdklok als er meer dan 4 uur tussen zit; eindtijd helft klopt na gesloten scherm;
+  dubbel tikken bij nieuw rugnummer; keeperregel volgt teamfilter; balverlies en aantal wedstrijden op spelerpagina;
+  Nederlandse inlogmeldingen; gewone spelers zien geen bewerkknoppen in het rapport; knopteksten op 1280 breed;
+  score op Overzicht op een regel; invoer van het tweede scherm overschrijft latere verbeteringen niet meer;
+  poc-ipad: server crasht niet meer op "//", half ingevuld formulier blijft bij wisselen; website: gesloten
+  fotovenster niet meer met Tab bereikbaar.
+- Waarom: /app-tester.
+- Bestanden: src (sync, season, analysis, playerProfile, secondScreen, repo, ActionEditor, ShotCard, ReportSections,
+  FlowSheet, MatchReport, LivePage, StatsPage, SeasonPage, SheetPage, PlayerPage, LoginPage, HomePage), tests
+  (fixes3.test.ts, pullTeams.test.ts, secondScreen.test.ts), poc-ipad/server.js en public/ipad.js,
+  backhand-website (backhand-plus.html, online/index.html, work/build.py).
+- Getest: build slaagt, 366 unit tests, poc-test 45/45, browser met demodata (320 t/m 1440, licht en donker).
+  Niet getest: Supabase inloggen en synchroniseren, echte tablet/iPad.
+- Open: app\site, microSD en usb niet bijgewerkt; niet gecommit of gepusht. Website: formulieradres (Formspree)
+  en ondernemingsnummer zijn nog invulvelden; website niet opnieuw online gezet.
+
+8 DECEMBER 2026 - Website: contactformulier en ondernemingsnummer
+- Wat: ondernemingsnummer weggehaald; formulier stuurt via FormSubmit (formsubmit.co) door naar de e-mail van Jelle,
+  in plaats van Formspree.
+- Waarom: vraag van Jelle. Bestanden: backhand-website/backhand-plus.html, online/index.html, work/build.py.
+- Getest: alleen de inhoud van het bestand; geen testbericht verstuurd.
+- Open: online/ opnieuw op Netlify zetten, een testbericht sturen en de activatiemail van FormSubmit bevestigen.
+
+
+--- 2026-12-08 (tweede testronde app-tester) ---
+Wat en waarom (alles wat een gebruiker kan merken):
+- Donker thema: gekozen rij in de statistiektabel was onleesbaar; gekozen spelerknop in Schotbeelden en gekozen teamkleur waren niet te zien. Uitgeschakelde knoppen zien er nu ook uitgeschakeld uit. (src/index.css, MatchesPage.tsx)
+- Dubbelklik op team/speler/tegenstander toevoegen gaf een valse melding "bestaat al". (src/lib/forms.ts, TeamsPage.tsx, MatchPrep.tsx)
+- Staflid verwijderen vraagt nu bevestiging en mag niet als er kaarten of straffen aan hangen. (repo.ts, TeamsPage.tsx)
+- Spelerslijst: regel zonder rugnummer werd stil nummer 0. (roster.ts)
+- Geplande wedstrijd toonde 0 - 0 in Overzicht en Wedstrijden; nu "nog niet gespeeld". (HomePage.tsx, MatchesPage.tsx)
+- Wedstrijden op dezelfde dag stonden niet op tijdstip. (season.ts, HomePage.tsx, MatchesPage.tsx, PlayerPage.tsx)
+- Foutmelding op Teams bleef staan na het kiezen van een ander team. (TeamsPage.tsx)
+- Tweede scherm (poc-ipad): dubbel tikken op Opslaan sloeg ook de volgende goal op, onherroepelijk. (poc-ipad/public/ipad.js)
+- Website (map backhand-website): dicht menu en verborgen balk niet meer met Tab bereikbaar, open menu wel; Tab blijft in de grote foto. (backhand-plus.html, online/index.html, work/build.py)
+Tests: src/lib/fixes4.test.ts en fixes5.test.ts nieuw. Build OK, 370/370 tests, poc-ipad 45/45, BackHand-Pi 20/20.
+Open: app\site en de Pi/USB niet bijgewerkt, niets gecommit; website nog niet geupload. Bij het testen zijn proefdoelpunten van 08-12 in poc-ipad/data/goals.jsonl gekomen.
+
+2026-12-08 (derde testronde)
+Wat en waarom:
+- Teamkleuren die wegvallen in de achtergrond (zwart, marineblauw, donkerrood, donkergroen op donker; wit op licht)
+  krijgen een rand in de vergelijking, het scoreverloop en op het live-scherm; wit is in de heatmap nu grijs.
+- Seizoenspagina: "Wedstr." telt ook wedstrijden waarin een speler alleen een 7 meter kreeg/veroorzaakte of in de
+  goal stond (zoals de spelerspagina al deed).
+- Live-geschiedenis toont de naam van een staflid bij een kaart of 2 minuten (stond op "—").
+- Spelerslijst plakken: foute regels worden meteen met reden getoond (bij alleen foute regels was dat niet te zien).
+Bestanden: src/lib/teamColors.ts, src/lib/season.ts, src/lib/fixes6.test.ts, src/components/CompareBars.tsx,
+src/components/ScoreFlow.tsx, src/components/TeamHeat.tsx, src/components/live/LiveHistory.tsx,
+src/pages/LivePage.tsx, src/pages/TeamsPage.tsx
+Gecontroleerd: build OK, 373/373 tests, oxlint 5 oude waarschuwingen, poc-ipad 45/45, BackHand-Pi 20/20.
+Open: app\site, USB/microSD en commits niet bijgewerkt.
+
+
+== 2026-12-09 Securityronde
+- BackHand-Pi/server.js + public/verbinden.html: wifi-wachtwoord alleen nog in /api/info voor de Pi zelf (loopback); beveiligingskoppen op alle antwoorden.
+- Pivotal: npm audit fix (kritieke cross-spawn weg; 4 moderate dev-tools over, vragen --force).
+- supabase/008_limits.sql NIEUW: groottegrens data, max 100 teams en 5 pending aanmeldingen per gebruiker. NOG UITVOEREN in Supabase SQL Editor.
+- public/_headers (ook in backhand-website/ en online/): security headers voor Netlify. Dist opnieuw gebouwd; app/site en kaart/stick NIET bijgewerkt.
+- Open: pincode op Pi-websocket/shutdown, FormSubmit-token ipv Gmail-adres, CAPTCHA (niet gedaan: account zonder e-mail moet blijven).
+
+2026-12-16 Schotbeelden per speler (PDF) + Stop% in vergelijking
+- Wat: nieuwe knop "Schotbeelden per speler (PDF)" op het Rapport. Print A4 staand, een pagina per soort schot
+  (Uit het veld, Penalty, Break, SMU; soorten zonder schoten worden overgeslagen). Per pagina eerst "Hele team",
+  daarna elke speler van het eigen team met veldbeeld + doelbeeld en doelpunten/schoten, gestopt, naast.
+  Vergelijking op het voorblad heeft nu ook een Stop%-rij (stops / (stops + tegendoelpunten)).
+- Waarom: vraag van de oom van Jelle (schotbeelden per speler en per groep op A4 staand; stop% op het voorblad).
+- Bestanden: src/components/ShotSheets.tsx (nieuw), ShotOverview.tsx (ShotPicture compact), pages/SheetPage.tsx,
+  lib/analysis.ts, index.css.
+- Getest: build OK, 373 tests, bekeken in de browser met demodata (print-weergave). Niet getest: echte print-naar-PDF.
+- Open: "algemene fouten last" van de oom onduidelijk (Fouten en Technische fout stonden al in de vergelijking).
+  app\site, USB/microSD, commit niet bijgewerkt.
+- 2026-12-16: app\site vervangen door nieuwe dist (met PDF-knop schotbeelden). Correctie: backhand.netlify.app is de
+  reclamesite, niet de app; PROJECT-SAMENVATTING.txt noemt dat nog verkeerd. Niet gecommit; microSD/usb niet bijgewerkt.
+- 2026-12-16: vergelijking op het voorblad: rij "Technische fout" heet nu "Fouten last (pass- en technische fouten)",
+  zoals het blok op het live-scherm (telt balverlies + passfout + technische fout). Bestanden: lib/analysis.ts, analysis.test.ts.
+  app\site opnieuw bijgewerkt. Open: bevestigen met oom dat dit zijn "algemene fouten last" is.
+- 2026-12-16 app-tester (2 rondes, nieuwe code + browserronde demodata 1280/375 breed):
+  * Stop% in vergelijking telde 7m-stops niet mee en week af van "Totaal stop%" op de keeperstabel: nu (stops + 7m-stops) / (+ tegendoelpunten incl. 7m). Test in analysis.test.ts.
+  * Schotbeelden-PDF: wedstrijd zonder schoten geeft nu een pagina met melding in plaats van 4 lege pagina's.
+  * Voorblad: schaalschatting +5 mm voor de extra Stop%-rij (reportLayout.ts).
+  * Echt naar PDF geprint (Chrome): rapport 2 pagina's A4 staand, schotbeelden 2 pagina's A4 staand (demo: veld + penalty).
+  * Geen horizontale scroll op 375 px bij alle schermen, geen consolefouten (alleen WebSocket :8080 zonder poc-server, bestaand).
+  app\site opnieuw bijgewerkt; niet gecommit.

@@ -58,11 +58,12 @@ describe('playerProfile', () => {
     expect(p.goals).toBe(3)
     expect(p.penaltyGoals).toBe(1)
     expect(p.totalGoals).toBe(4)
-    // goals 3 + 7m goal 1 + shot 1 + 7m saved 1
-    expect(p.shotsOnTarget).toBe(6)
+    // goals 3 + 7m goal 1 + miss 1 + 7m saved 1 + off target 1 + 7m off target 1
+    expect(p.shots).toBe(8)
     // off target 1 + 7m off target 1
     expect(p.shotsOffTarget).toBe(2)
-    expect(p.shotPct).toBeCloseTo(4 / 6)
+    // Same percentage as in the tile, the live screen and the season.
+    expect(p.shotPct).toBeCloseTo(4 / 8)
   })
   it('has no shot percentage without shots', () => {
     expect(playerProfile(actions, 'nobody').shotPct).toBeNull()

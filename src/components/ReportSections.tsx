@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import GoalGrid from './GoalGrid'
 import { BounceMap } from './HalfCourt'
 import ShotCard from './ShotCard'
@@ -74,13 +74,26 @@ export function TodoSection({
 }
 
 /** Free notes about the match: an editor on screen, plain text on paper. */
-export function MatchNotes({ match }: { match: Match }) {
+export function MatchNotes({ match, readOnly = false }: { match: Match; readOnly?: boolean }) {
   const [text, setText] = useState(match.reportNote ?? '')
   useEffect(() => setText(match.reportNote ?? ''), [match.reportNote])
   const save = () => {
     const next = text.trim()
-    if (next !== (match.reportNote ?? '')) void repo.updateMatch(match.id, { reportNote: next || undefined })
+    if (!readOnly && next !== (match.reportNote ?? '')) void repo.updateMatch(match.id, { reportNote: next || undefined })
   }
+  // Leaving with the back button or closing the tab gives no blur: save then too.
+  const latest = useRef(save)
+  useEffect(() => {
+    latest.current = save
+  })
+  useEffect(() => {
+    const flush = () => latest.current()
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [])
   return (
     <section className="card" aria-label="Notities">
       <h3 className="section-title mb-2">Notities</h3>
@@ -90,6 +103,7 @@ export function MatchNotes({ match }: { match: Match }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={save}
+        readOnly={readOnly}
         placeholder="Wat ging goed, wat kan beter, afspraken voor de volgende wedstrijd…"
         aria-label="Notities bij de wedstrijd"
       />
@@ -104,12 +118,14 @@ export function ShotsSection({
   players,
   teamName,
   teamIds,
+  readOnly = false,
 }: {
   actions: Action[]
   players: Player[]
   teamName: (id: string) => string
   /** [home, away] */
   teamIds: [string, string]
+  readOnly?: boolean
 }) {
   const scores = runningScores(actions, teamIds[0], teamIds[1])
   const [team, setTeam] = useState('all')
@@ -140,7 +156,7 @@ export function ShotsSection({
         </div>
       </div>
       <p className="no-print text-sm text-slate-600">
-        Klik op Bewerk om het baltraject, de stuit en het doelvak vast te leggen. Alleen schoten met een
+        {readOnly ? '' : 'Klik op Bewerk om het baltraject, de stuit en het doelvak vast te leggen. '}Alleen schoten met een
         tekening of notitie komen op papier.
       </p>
       {shots.length === 0 && <p className="card text-slate-500">Geen schoten.</p>}
@@ -151,6 +167,7 @@ export function ShotsSection({
           players={players.filter((p) => p.teamId === a.teamId)}
           detail={hasShotDetail(a)}
           stand={standText(scores.get(a.id))}
+          readOnly={readOnly}
         />
       ))}
     </section>
@@ -177,7 +194,7 @@ export function KeeperGoalSection({ actions, players }: { actions: Action[]; pla
                     label={`Doelvakken ${p?.name ?? ''}`}
                     counts={g.cells.map((c) => ({
                       main: c.shots === 0 ? '' : `${c.goals}/${c.shots}`,
-                      sub: c.shots === 0 ? undefined : 'goals/schoten',
+                      sub: c.shots === 0 ? undefined : 'raak/schoten',
                       strength: c.shots / max,
                     }))}
                   />

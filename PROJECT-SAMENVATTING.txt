@@ -1,7 +1,7 @@
 BACKHAND: PROJECTSAMENVATTING
 =============================
-(Handbal-statistiek-app. Eerder "Pivotal", hernoemd naar Backhand.)
-Live: https://backhand.netlify.app (handmatig slepen van de map `dist` in Netlify)
+(Handbal-statistiek-app. De IndexedDB-naam is bewust nog "pivotal", anders raakt opgeslagen data zoek.)
+Verspreiding: via Git (map `app\`, Start Backhand.bat). backhand.netlify.app is de reclamesite, NIET de app.
 Code: GitHub, branch main, laatste commit d8a2cb3
 
 
@@ -162,3 +162,8 @@ Open punten
 - Het live-scherm is wel in de browser bekeken (1440x820 en telefoonbreedte) maar
   nog niet op een echt tablet of met twee apparaten tegelijk getest.
 - Pushen en deployen naar Netlify is nog niet gedaan.
+
+Sync-afspraken (7 december 2026)
+- "Upload naar online" voegt alleen toe; wissen en wijzigen loopt via de automatische sync.
+- Back-up terugzetten verwijdert nooit online gegevens.
+- Een apparaat met een online team blijft wijzigingen in de wachtrij zetten, ook uitgelogd.

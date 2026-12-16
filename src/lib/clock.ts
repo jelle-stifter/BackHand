@@ -84,10 +84,12 @@ export function periodChange(
   period: number,
   delta: 1 | -1,
   periods = 2,
+  /** Clock per half when it was left: going back and forth loses no time. */
+  saved?: (number | null | undefined)[],
 ): { period: number; clockMs: number } | null {
   const next = period + delta
   if (next < 1 || next > periods) return null
-  return { period: next, clockMs: periodStartMs(next) }
+  return { period: next, clockMs: saved?.[next - 1] ?? periodStartMs(next) }
 }
 
 export interface ActivePenalty {
@@ -117,6 +119,9 @@ export function activePenalties(
   nowMs: number,
   carryOver = PENALTY_CARRIES_OVER,
 ): ActivePenalty[] {
+  const who_ = (a: { playerId: string; staffId?: string }) => (a.staffId ? `s:${a.staffId}` : `p:${a.playerId}`)
+  // Only real 2-minute suspensions have a timer. A red card does not: that player is
+  // simply out of the match. (A 3rd suspension still runs, it is a suspension itself.)
   const sorted = actions
     .filter((a) => a.type === 'suspension')
     .sort((a, b) => a.matchClockMs - b.matchClockMs || a.createdAt - b.createdAt)
@@ -125,7 +130,7 @@ export function activePenalties(
   const cap = (end: number, period: number) =>
     carryOver ? end : Math.min(end, periodStartMs(period) + HALF_MS)
   for (const a of sorted) {
-    const who = a.staffId ? `s:${a.staffId}` : `p:${a.playerId}`
+    const who = who_(a)
     const block = open.get(who)
     if (block && a.matchClockMs < block.endMs) {
       // Still out: this suspension starts when the previous one ends.

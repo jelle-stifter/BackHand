@@ -52,6 +52,12 @@ function totalsBy(actions: Action[], key: 'playerId' | 'teamId', matchTeamIds?: 
     if (key === 'teamId' || a.playerId) bump(a[key], a.type)
     // An assist that was filled in on a goal counts as an assist action.
     if (a.type === 'goal' && a.assistId) bump(key === 'playerId' ? a.assistId : a.teamId, 'assist')
+    // A 7m stores who was fouled and who fouled; both count, without a separate action.
+    if (a.type.startsWith('penalty_') && a.type !== 'penalty_won') {
+      if (a.fouledId) bump(key === 'playerId' ? a.fouledId : a.teamId, 'penalty_won')
+      const fouler = key === 'playerId' ? a.foulerId : a.foulerId && shooterTeam(a)
+      if (fouler) bump(fouler, 'foul')
+    }
     // A stop (keeper) or block is a shot of the other side that did not score.
     if (a.type === 'save' || a.type === 'block') {
       if (key === 'playerId') {

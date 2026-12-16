@@ -7,12 +7,14 @@ import { backupFileName, createBackup, parseBackup, restoreBackup } from '../db/
 import ScoreHero from '../components/ScoreHero'
 import { downloadText } from '../lib/download'
 import { liveMatchIds, topScorers } from '../lib/analysis'
-import { matchResults, ownVersusOpponent, seasonOf } from '../lib/season'
+import { byDateTime, matchResults, ownVersusOpponent, seasonOf } from '../lib/season'
 import { scoreByPeriod, score } from '../lib/stats'
 import LiveLink from '../components/LiveLink'
 import { useMemberships } from '../hooks/useAccess'
 import { matchAccess } from '../lib/access'
 import { ownTeamId } from '../lib/ownTeam'
+import { hasOnlineTeams } from '../lib/membershipCache'
+import { matchStarted } from '../lib/live'
 
 function formatDate(iso: string) {
   const [y, m, d] = iso.split('-')
@@ -43,7 +45,7 @@ export default function HomePage() {
 
   const empty = teams.length === 0 && matches.length === 0
   const sorted = [...matches].sort(
-    (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
+    (a, b) => byDateTime(b, a) || b.id.localeCompare(a.id),
   )
   const live = liveMatchIds(
     actions,
@@ -51,7 +53,11 @@ export default function HomePage() {
     new Set(matches.filter((m) => m.finishedAt).map((m) => m.id)),
   )
   const liveMatches = sorted.filter((m) => live.has(m.id))
-  const featured = liveMatches[0] ?? sorted[0]
+  // A planned match has no result yet: show the last one that was played.
+  const played = new Set(
+    matches.filter((m) => matchStarted(m, actions.filter((a) => a.matchId === m.id).length)).map((m) => m.id),
+  )
+  const featured = liveMatches[0] ?? sorted.find((m) => played.has(m.id)) ?? sorted[0]
   const recent = sorted.slice(0, 5)
 
   const season = featured ? seasonOf(featured.date) : undefined
@@ -97,9 +103,12 @@ export default function HomePage() {
       const backup = parseBackup(await file.text())
       const n = (c: number, one: string, many: string) => `${c} ${c === 1 ? one : many}`
       const summary = `${n(backup.teams.length, 'team', 'teams')}, ${n(backup.matches.length, 'wedstrijd', 'wedstrijden')}, ${n(backup.actions.length, 'actie', 'acties')}`
+      if (backup.teams.length + backup.matches.length + backup.actions.length === 0)
+        throw new Error('Deze back-up is leeg. Er is niets veranderd.')
+      const current = `${n(await db.teams.count(), 'team', 'teams')}, ${n(await db.matches.count(), 'wedstrijd', 'wedstrijden')}, ${n(await db.actions.count(), 'actie', 'acties')}`
       if (
         !confirm(
-          `Back-up terugzetten (${summary})?\n\nAlle huidige gegevens in deze browser worden vervangen.`,
+          `Back-up terugzetten (${summary})?\n\nAlle huidige gegevens in deze browser (${current}) worden vervangen.${hasOnlineTeams() ? ' Online wordt niets verwijderd, maar gegevens uit de back-up overschrijven wel de online versie.' : ''}`,
         )
       )
         return
@@ -139,8 +148,8 @@ export default function HomePage() {
           <ol className="mt-4 grid gap-4 sm:grid-cols-3">
             {[
               ['1', 'Teams en spelers', 'Voeg je team, de tegenstander en de spelers toe.', '#/teams', 'Naar Teams'],
-              ['2', 'Wedstrijd aanmaken', 'Kies thuis, uit, datum en 2 helften of 3 derden.', '#/matches', 'Naar Wedstrijden'],
-              ['3', 'Live registreren', 'Toets rugnummer en actie, en klik de plek op het veld.', '#/matches', 'Starten'],
+              ['2', 'Wedstrijd aanmaken', 'Kies thuis, uit, datum en tijd.', '#/matches', 'Naar Wedstrijden'],
+              ['3', 'Live registreren', 'Tik op een actie en kies daarna de speler en de positie.', '#/matches', 'Starten'],
             ].map(([n, title, text, href, cta]) => (
               <li key={n} className="tile flex flex-col">
                 <span className="rank rank-1">{n}</span>
@@ -285,9 +294,13 @@ export default function HomePage() {
                         </span>
                         <span className="flex items-center gap-2">
                           {live.has(m.id) && <span className="chip" style={{ background: '#fee2e2', color: '#991b1b' }}>Live</span>}
-                          <span className="text-lg font-black tabular-nums">
-                            {s.home} – {s.away}
-                          </span>
+                          {played.has(m.id) ? (
+                            <span className="text-lg font-black tabular-nums">
+                              {s.home} – {s.away}
+                            </span>
+                          ) : (
+                            <span className="text-sm text-slate-500">nog niet gespeeld</span>
+                          )}
                         </span>
                       </a>
                     </li>
@@ -318,8 +331,10 @@ export default function HomePage() {
           <div className="max-w-xl">
             <h3 className="section-title">Gegevens en back-up</h3>
             <p className="mt-1 text-sm text-slate-600">
-              Alles staat alleen in deze browser. Maak regelmatig een back-up, of
-              neem je gegevens mee naar een ander apparaat.
+              {hasOnlineTeams()
+                ? 'Je gegevens staan in deze browser; online teams worden ook gesynchroniseerd.'
+                : 'Alles staat alleen in deze browser.'}{' '}
+              Maak regelmatig een back-up, of neem je gegevens mee naar een ander apparaat.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -359,7 +374,8 @@ function Tile({ label, value, sub }: { label: string; value: number | string; su
   return (
     <div className="tile">
       <div className="tile-label">{label}</div>
-      <div className="tile-value">{value}</div>
+      {/* A score like "114 – 108" stays on one line, also on a phone. */}
+      <div className={`tile-value ${typeof value === 'string' ? 'whitespace-nowrap !text-[clamp(1.2rem,6vw,2rem)]' : ''}`}>{value}</div>
       <div className="tile-sub">{sub || ' '}</div>
     </div>
   )

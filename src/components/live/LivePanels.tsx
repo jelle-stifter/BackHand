@@ -3,19 +3,24 @@ import { formatPenaltyTimes, type ActivePenalty } from '../../lib/clock'
 import { ACTION_META, CARD_COLORS } from '../../lib/actions'
 import { playerFoulActions, type FoulCardRow, type ScorerRow } from '../../lib/live'
 import { formatClock } from '../../lib/time'
+import { periodLabel } from '../../lib/periods'
 import { textOn } from '../../lib/teamColors'
-import type { Action, Player, Team } from '../../types'
+import PlayerShotsDialog from './PlayerShotsDialog'
+import Overlay from '../Overlay'
+import type { Action, MatchFormat, Player, Team } from '../../types'
 
 function ScorerList({
   title,
   color,
   rows,
   players,
+  onSelect,
 }: {
   title: string
   color: string
   rows: ScorerRow[]
   players: Player[]
+  onSelect: (playerId: string) => void
 }) {
   return (
     <section aria-label={title}>
@@ -32,7 +37,13 @@ function ScorerList({
           {rows.map((r) => {
             const p = players.find((x) => x.id === r.playerId)
             return (
-              <li key={r.playerId} className="rounded-md bg-white/5 px-2 py-1.5 text-sm">
+              <li key={r.playerId}>
+               <button
+                type="button"
+                onClick={() => onSelect(r.playerId)}
+                aria-label={`Schotbeelden van #${p?.number ?? '?'} ${p?.name ?? ''}`}
+                className="block min-h-11 w-full rounded-md bg-white/5 px-2 py-1.5 text-left text-sm hover:bg-white/15 active:bg-white/20"
+               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate font-semibold">
                     #{p?.number ?? '?'} <span className="font-normal text-white/70">{p?.name}</span>
@@ -47,6 +58,7 @@ function ScorerList({
                 {r.topPosition && (
                   <div className="text-xs text-white/55">{r.topPosition}</div>
                 )}
+               </button>
               </li>
             )
           })}
@@ -62,19 +74,27 @@ export function ScorersPanel({
   own,
   players,
   colors,
+  actions,
 }: {
   opponent: ScorerRow[]
   own: ScorerRow[]
   players: Player[]
   colors: { own: string; opp: string }
+  /** De acties van deze wedstrijd, voor de schotbeelden van een speler. */
+  actions: Action[]
 }) {
+  const [selected, setSelected] = useState<string | null>(null)
   return (
     <aside
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl bg-black/25 p-3"
       aria-label="Topscorers"
     >
-      <ScorerList title="Tegenstander" color={colors.opp} rows={opponent} players={players} />
-      <ScorerList title="Eigen team" color={colors.own} rows={own} players={players} />
+      <ScorerList title="Tegenstander" color={colors.opp} rows={opponent} players={players} onSelect={setSelected} />
+      <ScorerList title="Eigen team" color={colors.own} rows={own} players={players} onSelect={setSelected} />
+      <p className="text-xs text-white/45">Tik op een speler voor de schotbeelden.</p>
+      {selected && (
+        <PlayerShotsDialog playerId={selected} players={players} actions={actions} onClose={() => setSelected(null)} />
+      )}
     </aside>
   )
 }
@@ -98,7 +118,7 @@ export function PenaltyList({
       className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-black/25 p-3"
       aria-label="Lopende 2-minutenstraffen"
     >
-      <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">2 minuten</h3>
+      <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">2 minuten <span className="font-normal normal-case tracking-normal">· gespeelde tijd</span></h3>
       {penalties.length === 0 ? (
         <p className="text-sm text-white/50">Geen lopende straffen</p>
       ) : (
@@ -206,26 +226,19 @@ function FoulDetail({
   player,
   color,
   actions,
+  format,
   onClose,
 }: {
   player: Player | undefined
   color: string
   actions: Action[]
+  format: MatchFormat
   onClose: () => void
 }) {
   const kinds = [...new Set(actions.map((a) => a.type))]
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Fouten van speler"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Overlay label="Fouten van speler" onClose={onClose} backdropCloses>
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
         <div className="mb-3 flex items-center gap-2">
           <h2 className="flex-1 text-xl font-bold" style={{ borderLeft: `6px solid ${color}`, paddingLeft: '0.5rem' }}>
             #{player?.number ?? '?'} {player?.name ?? 'Onbekend'}
@@ -262,14 +275,14 @@ function FoulDetail({
                 >
                   <span className="tabular-nums opacity-70">{formatClock(a.matchClockMs)}</span>
                   <span className="font-semibold">{ACTION_META[a.type].label}</span>
-                  <span className="ml-auto text-xs opacity-60">{a.period}e helft</span>
+                  <span className="ml-auto text-xs opacity-60">{periodLabel(format, a.period)}</span>
                 </li>
               ))}
             </ul>
           </>
         )}
       </div>
-    </div>
+    </Overlay>
   )
 }
 
@@ -280,11 +293,13 @@ export function FoulsPanel({
   players,
   actions,
   colors,
+  format,
 }: {
   opponent: FoulCardRow[]
   own: FoulCardRow[]
   players: Player[]
   actions: Action[]
+  format: MatchFormat
   colors: { own: string; opp: string }
 }) {
   const [picked, setPicked] = useState<string | null>(null)
@@ -302,6 +317,7 @@ export function FoulsPanel({
           player={pickedPlayer}
           color={pickedPlayer && own.some((r) => r.playerId === picked) ? colors.own : colors.opp}
           actions={playerFoulActions(actions, picked)}
+          format={format}
           onClose={() => setPicked(null)}
         />
       )}

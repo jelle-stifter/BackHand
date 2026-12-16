@@ -2,7 +2,7 @@ import CompareBars from './CompareBars'
 import ScoreFlow from './ScoreFlow'
 import TeamHeat from './TeamHeat'
 import { FieldPlayersTable, KeepersTable } from './PlayerStatTables'
-import { biggestLead, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
+import { biggestLead, leadText, compareRows, scoreTimeline, timelineAxis, topScorers } from '../lib/analysis'
 import { hasPosition } from '../lib/court'
 import { isShot } from '../lib/shots'
 import { opponentTeamId, ownTeamId } from '../lib/ownTeam'
@@ -40,7 +40,7 @@ export default function MatchReport({
   const colorOf = (id: string) => (id === match.homeTeamId ? colors.home : colors.away)
   const result = score(actions, match.homeTeamId, match.awayTeamId)
   const periods = scoreByPeriod(actions, match.homeTeamId, match.awayTeamId, match.format)
-  const axis = timelineAxis(match)
+  const axis = timelineAxis(match, actions)
   const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId, axis.startMs)
   const lead = biggestLead(timeline)
   const totals = playerTotals(actions)
@@ -51,7 +51,8 @@ export default function MatchReport({
   const order = [match.homeTeamId, match.awayTeamId]
   const keeperRows = goalkeeperStats(actions, [...gkIds])
     .map((g) => ({ g, p: players.find((x) => x.id === g.playerId) }))
-    .filter(({ p }) => p !== undefined)
+    // An absent keeper without numbers would only be an empty row.
+    .filter(({ g, p }) => p !== undefined && !(match.absent?.[p.id] && g.saves + g.goalsConceded + g.penaltySaves + g.penaltyGoalsConceded === 0))
     .sort((a, b) => order.indexOf(a.p!.teamId) - order.indexOf(b.p!.teamId) || a.p!.number - b.p!.number)
     .map(({ g, p }) => ({
       key: g.playerId,
@@ -150,7 +151,7 @@ export default function MatchReport({
             />
           </div>
           <p className="report-note">
-            Grootste voorsprong: {teamName(match.homeTeamId)} +{lead.home}, {teamName(match.awayTeamId)} +{lead.away}.
+            {leadText(lead, teamName(match.homeTeamId), teamName(match.awayTeamId))}
           </p>
         </div>
 

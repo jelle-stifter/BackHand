@@ -93,8 +93,25 @@ describe('compareRows cards and labels', () => {
     expect(get('yellow_card')).toMatchObject({ label: 'Gele kaart', home: 1, away: 0 })
     expect(get('suspension')).toMatchObject({ label: '2 min', home: 0, away: 2 })
     expect(rows.find((r) => r.key === 'red_card')).toBeUndefined()
-    expect(get('turnover').label).toBe('Technische fout')
+    expect(get('turnover').label).toBe('Fouten last (pass- en technische fouten)')
     expect(get('save').label).toBe('Stops')
+  })
+})
+
+describe('compareRows stop%', () => {
+  it('counts stops and 7m stops against goals incl. 7m', () => {
+    // B keeper: 3 stops, 1 7m stop (staat bij schutter A), A scoort 1 veld + 1 7m: 4 / (4 + 2)
+    const actions = [
+      act('B', 'b1', 'save', 1),
+      act('B', 'b1', 'save', 2),
+      act('B', 'b1', 'save', 3),
+      act('A', 'a1', 'penalty_saved', 4),
+      act('A', 'a1', 'goal', 5),
+      act('A', 'a1', 'penalty_goal', 6),
+    ]
+    const row = compareRows(actions, 'A', 'B').find((r) => r.key === 'stoppct')!
+    expect(row.awayText).toBe('67%')
+    expect(row.homeText).toBe('-')
   })
 })
 

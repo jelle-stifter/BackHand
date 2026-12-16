@@ -44,7 +44,7 @@ De app werkt daarna volledig **offline**. Nieuwe versies worden automatisch opge
 1. **Teams**: maak teams aan en voeg spelers toe (rugnummer, naam, positie, keeper).
    Rugnummers zijn uniek per team. Onder "Spelerslijst plakken" importeer je een hele lijst in één keer
    (`nummer;naam;positie;K`, ook rechtstreeks uit Excel te plakken).
-2. **Wedstrijden**: maak een wedstrijd (thuis, uit, datum, tijdstip, plaats, HVM thuis of uit, kleur tegenstander). Een wedstrijd heeft altijd 2 helften van 30 minuten.
+2. **Wedstrijden**: maak een wedstrijd (thuis, uit, datum, tijdstip, plaats, ons team thuis of uit, kleur per team). Een wedstrijd heeft altijd 2 helften van 30 minuten.
 3. **Live**: registreer acties op het tablet-scherm (zie hieronder).
 4. **Statistieken**: filter op team, speler, actie en periode. Exporteer naar CSV.
 
@@ -88,7 +88,7 @@ Een goal en de 7m-uitkomsten worden toegekend aan de eigen keeper die je bij de 
 
 #### Voor de wedstrijd
 
-- **Wedstrijden → Nieuwe wedstrijd**: datum, tijdstip, plaats, de twee teams, *HVM speelt thuis/uit* en de kleur van de tegenstander (standaard oranje; HVM is teal).
+- **Wedstrijden → Nieuwe wedstrijd**: datum, tijdstip, plaats, de twee teams, *Ons team speelt thuis/uit* en een kleur per team.
 - **Wedstrijden → Voorbereiding** (ook op het live-scherm): selecteer wie speelt; niet-spelende spelers krijgen een reden (Afwezig, Blessure, Niet in selectie). Kies zelf de top 3 penaltyschutters. Vul de spelerslijst van de tegenstander aan (rugnummer, naam en positie optioneel); dat kan ook tijdens de wedstrijd.
 - **Teams**: per team een korte naam (voor het scorebord) en de staf met rol (eerste trainer, tweede trainer, assistent, ...). Stafleden en trainers kunnen een 2-minutenstraf of kaart krijgen.
 
@@ -104,7 +104,7 @@ In `src/lib/clock.ts` staat per open klantvraag één constante: `TRACK_SUBSTITU
 ### Seizoen en wedstrijdblad
 
 - **Seizoen** (menu bovenaan): kies een seizoen (augustus–juli) en eventueel een team. Je ziet de uitslagen met ruststand en winst/gelijk/verlies, de totalen per speler over alle wedstrijden (met wedstrijden gespeeld en goals per wedstrijd) en de keepers. Met **Spelers (CSV)** exporteer je de seizoenstotalen.
-- **Wedstrijdblad**: onder Statistieken van een wedstrijd staat **Wedstrijdblad (afdrukken)**: stand, ruststand, een tabel per team en de keepers, ingericht voor A4 liggend. Gebruik **Afdrukken / PDF** en kies "Opslaan als PDF" om er een PDF van te maken.
+- **Wedstrijdblad**: onder Statistieken van een wedstrijd staat **Wedstrijdblad (afdrukken)**: het rapport van twee A4-pagina's (staand). Gebruik **Rapport afdrukken** en kies "Opslaan als PDF" om er een PDF van te maken.
 
 ### Statistiekenscherm en spelerspagina
 
@@ -127,7 +127,7 @@ Het acties-bestand heeft `court_x_pct` en `court_y_pct`: de positie op het veld 
 
 ## Gegevens en back-up
 
-Gegevens staan in IndexedDB van de browser (per browser en per apparaat). Wis je de sitegegevens van de browser, dan zijn ze weg. Exporteer belangrijke wedstrijden daarom naar CSV.
+Gegevens staan in IndexedDB van de browser (per browser en per apparaat). Wis je de sitegegevens van de browser, dan zijn ze weg. Maak daarom regelmatig een back-up (Overzicht).
 
 ## Stack
 

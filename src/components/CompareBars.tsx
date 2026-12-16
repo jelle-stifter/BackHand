@@ -1,3 +1,4 @@
+import { needsOutline } from '../lib/teamColors'
 import type { CompareRow } from '../lib/analysis'
 
 /** Mirrored bars per metric: home grows from the left, away from the right. */
@@ -16,7 +17,13 @@ export default function CompareBars({
   awayColor?: string
 }) {
   const bar = (hex: string | undefined, best: boolean) =>
-    hex ? { background: hex, opacity: best ? 1 : 0.5 } : {}
+    hex
+      ? {
+          background: hex,
+          opacity: best ? 1 : 0.5,
+          boxShadow: needsOutline(hex) ? 'inset 0 0 0 1.5px #9ca3af' : undefined,
+        }
+      : {}
   if (rows.length === 0)
     return (
       <p className="py-6 text-center text-slate-500">

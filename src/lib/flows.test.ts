@@ -298,7 +298,7 @@ describe('skip: fill in after the match', () => {
       { fouled: TODO_ANSWER, fouler: 'p4', taker: TODO_ANSWER, outcome: 'goal', keeper: TODO_ANSWER },
       ctx,
     )[0]
-    expect(pen).toMatchObject({ playerId: '', type: 'penalty_goal', todo: ['speler', 'keeper'] })
+    expect(pen).toMatchObject({ playerId: '', type: 'penalty_goal', todo: ['speler', 'keeper', 'fouled'] })
     expect(pen.goalkeeperId).toBeUndefined()
     expect(pen.fouledId).toBeUndefined()
     expect(

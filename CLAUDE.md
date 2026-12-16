@@ -1,4 +1,4 @@
-# Backhand (map heet Pivotal)
+# Backhand
 
 Handbal-statistiek-app (PWA). UI in het Nederlands, code in het Engels.
 

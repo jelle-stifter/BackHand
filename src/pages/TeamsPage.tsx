@@ -1,13 +1,20 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import { repo } from '../db/repo'
 import { parseRoster } from '../lib/roster'
-import { STAFF_ROLES, addStaff, removeStaff, updateStaff } from '../lib/prep'
+import { hasOnlineTeams } from '../lib/membershipCache'
+import { STAFF_ROLES, addStaff, updateStaff } from '../lib/prep'
+import { ignoreSecondClick } from '../lib/forms'
 import type { Player, Team } from '../types'
 
 function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : 'Er ging iets mis'
+}
+
+/** Enter saves the field, the same as leaving it. */
+const saveOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+  if (e.key === 'Enter') e.currentTarget.blur()
 }
 
 export default function TeamsPage() {
@@ -15,6 +22,7 @@ export default function TeamsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
   const [error, setError] = useState('')
+  const adding = useRef(false)
 
   async function run(fn: () => Promise<unknown>) {
     setError('')
@@ -28,12 +36,15 @@ export default function TeamsPage() {
   async function addTeam(e: FormEvent) {
     e.preventDefault()
     const name = newName.trim()
-    if (!name) return
+    // A second click of a double click must not report "bestaat al".
+    if (!name || adding.current) return
+    adding.current = true
     await run(async () => {
-      const team = await repo.addTeam(name)
+      const team = await repo.addUniqueTeam(name)
       setNewName('')
       setSelectedId(team.id)
     })
+    adding.current = false
   }
 
   const selected = teams?.find((t) => t.id === selectedId) ?? null
@@ -41,18 +52,19 @@ export default function TeamsPage() {
   return (
     <div className="space-y-6">
       <h2 className="page-title">Teams</h2>
-      <div className="grid items-start gap-6 md:grid-cols-[18rem_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <section className="card" aria-label="Teams">
         <h3 className="section-title mb-3">Teams</h3>
         <form onSubmit={addTeam} className="mb-3 flex gap-2">
           <input
             className="field min-w-0 flex-1"
             placeholder="Nieuw team"
+            maxLength={40}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             aria-label="Naam nieuw team"
           />
-          <button className="btn btn-primary" type="submit">
+          <button className="btn btn-primary" type="submit" onClick={ignoreSecondClick}>
             Toevoegen
           </button>
         </form>
@@ -60,18 +72,22 @@ export default function TeamsPage() {
           {teams?.map((t) => (
             <li key={t.id}>
               <button
-                className="btn w-full text-left"
+                className="btn w-full text-left [overflow-wrap:anywhere]"
                 aria-current={t.id === selectedId ? 'true' : undefined}
                 style={
                   t.id === selectedId
                     ? {
                         background: 'var(--brand-soft)',
                         borderColor: 'var(--brand)',
-                        color: 'var(--brand-strong)',
+                        color: 'var(--brand-text)',
                       }
                     : undefined
                 }
-                onClick={() => setSelectedId(t.id)}
+                onClick={() => {
+                  // A message about the previous team must not stay on screen.
+                  setError('')
+                  setSelectedId(t.id)
+                }}
               >
                 {t.name}
               </button>
@@ -135,10 +151,15 @@ function TeamDetail({
           <input
             className="field"
             value={teamName}
+            maxLength={40}
             onChange={(e) => setTeamName(e.target.value)}
+            onKeyDown={saveOnEnter}
             onBlur={() => {
               const n = teamName.trim()
-              if (n && n !== name) void run(() => repo.renameTeam(teamId, n))
+              if (n && n !== name)
+                void run(() => repo.renameTeam(teamId, n)).then(async () =>
+                  setTeamName((await db.teams.get(teamId))?.name ?? name),
+                )
               else setTeamName(name)
             }}
           />
@@ -151,6 +172,7 @@ function TeamDetail({
             maxLength={4}
             placeholder="Bijv. EHV"
             onChange={(e) => setShortName(e.target.value.toUpperCase())}
+            onKeyDown={saveOnEnter}
             onBlur={() => {
               const s = shortName.trim()
               if (s !== (team.shortName ?? '')) void run(() => repo.updateTeam(teamId, { shortName: s || undefined }))
@@ -168,7 +190,7 @@ function TeamDetail({
                 u.actions > 0 && `${u.actions} actie(s)`,
               ].filter(Boolean)
               const warning = has.length
-                ? `Dit team heeft ${has.join(', ')}. Alles wordt definitief verwijderd, ook online. Ben je zeker?`
+                ? `Team "${name}" heeft ${has.join(', ')}. Alles wordt definitief verwijderd${hasOnlineTeams() ? ', ook online' : ''}. Ben je zeker?`
                 : `Team "${name}" verwijderen? Ben je zeker?`
               if (!confirm(warning)) return
               await repo.deleteTeam(teamId)
@@ -181,6 +203,7 @@ function TeamDetail({
       </div>
 
       <h3 className="section-title">Spelers</h3>
+      <div className="overflow-x-auto">
       <table className="table">
         <thead>
           <tr>
@@ -198,8 +221,9 @@ function TeamDetail({
           <NewPlayerRow teamId={teamId} run={run} />
         </tbody>
       </table>
+      </div>
       <StaffSection team={team} run={run} />
-      <RosterImport teamId={teamId} existing={players?.map((p) => p.number) ?? []} run={run} />
+      <RosterImport teamId={teamId} existing={players?.map((p) => p.number) ?? []} />
     </div>
   )
 }
@@ -224,6 +248,7 @@ function StaffSection({ team, run }: { team: Team; run: Run }) {
               className="field min-w-0 flex-1"
               aria-label={`Naam van ${s.name}`}
               defaultValue={s.name}
+              onKeyDown={saveOnEnter}
               onBlur={(e) => {
                 const n = e.target.value.trim()
                 if (n && n !== s.name) void save(updateStaff(staff, s.id, { name: n }))
@@ -245,7 +270,9 @@ function StaffSection({ team, run }: { team: Team; run: Run }) {
             <button
               className="btn"
               aria-label={`Verwijder ${s.name}`}
-              onClick={() => void save(removeStaff(staff, s.id))}
+              onClick={() => {
+                if (confirm(`Staflid "${s.name}" verwijderen?`)) void run(() => repo.deleteStaff(team.id, s.id))
+              }}
             >
               ✕
             </button>
@@ -307,21 +334,24 @@ function PlayerRow({ player, run }: { player: Player; run: Run }) {
           value={num}
           aria-label={`Rugnummer ${player.name}`}
           onChange={(e) => setNum(e.target.value)}
+          onKeyDown={saveOnEnter}
           onBlur={() => {
-            const n = Number(num)
-            if (!Number.isInteger(n) || n < 0 || n === player.number)
-              setNum(String(player.number))
-            else
-              void save({ number: n }).then(() => setNum(String(player.number)))
+            const n = num.trim() === '' ? NaN : Number(num)
+            if (n === player.number) return setNum(String(player.number))
+            // Show what is really stored: the new number, or the old one when refused.
+            void save({ number: n }).then(async () =>
+              setNum(String((await db.players.get(player.id))?.number ?? player.number)),
+            )
           }}
         />
       </td>
       <td className="p-1">
         <input
-          className="field w-full"
+          className="field w-full min-w-40!"
           value={nm}
           aria-label={`Naam speler ${player.number}`}
           onChange={(e) => setNm(e.target.value)}
+          onKeyDown={saveOnEnter}
           onBlur={() => {
             const v = nm.trim()
             if (v && v !== player.name) void save({ name: v })
@@ -331,12 +361,17 @@ function PlayerRow({ player, run }: { player: Player; run: Run }) {
       </td>
       <td className="p-1">
         <input
-          className="field w-full"
+          className="field w-full min-w-32!"
           value={pos}
           aria-label={`Positie speler ${player.number}`}
           onChange={(e) => setPos(e.target.value)}
+          onKeyDown={saveOnEnter}
           onBlur={() => {
-            if (pos !== player.position) void save({ position: pos.trim() })
+            // Show what is really stored: the full name, or the old one when refused.
+            if (pos !== player.position)
+              void save({ position: pos.trim() }).then(async () =>
+                setPos((await db.players.get(player.id))?.position ?? player.position),
+              )
           }}
         />
       </td>
@@ -377,7 +412,10 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
     e.preventDefault()
     const number = Number(num)
     const name = nm.trim()
-    if (!name || num === '' || !Number.isInteger(number) || number < 0) return
+    if (!name || num === '')
+      return run(async () => {
+        throw new Error('Vul een rugnummer en een naam in.')
+      })
     await run(async () => {
       await repo.addPlayer({
         teamId,
@@ -411,7 +449,7 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
       <td className="p-1">
         <input
           form="new-player"
-          className="field w-full"
+          className="field w-full min-w-40!"
           placeholder="Naam"
           value={nm}
           onChange={(e) => setNm(e.target.value)}
@@ -421,7 +459,7 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
       <td className="p-1">
         <input
           form="new-player"
-          className="field w-full"
+          className="field w-full min-w-32!"
           placeholder="Positie"
           value={pos}
           onChange={(e) => setPos(e.target.value)}
@@ -441,8 +479,9 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
         </label>
       </td>
       <td className="p-1 text-right">
-        <form id="new-player" onSubmit={submit}>
-          <button className="btn btn-primary" type="submit">
+        {/* noValidate: our own message instead of the browser balloon. */}
+        <form id="new-player" onSubmit={submit} noValidate>
+          <button className="btn btn-primary" type="submit" onClick={ignoreSecondClick}>
             +
           </button>
         </form>
@@ -454,17 +493,18 @@ function NewPlayerRow({ teamId, run }: { teamId: string; run: Run }) {
 function RosterImport({
   teamId,
   existing,
-  run,
 }: {
   teamId: string
   existing: number[]
-  run: Run
 }) {
   const [text, setText] = useState('')
   const [report, setReport] = useState<string[]>([])
+  const busy = useRef(false)
   const parsed = parseRoster(text)
 
   async function doImport() {
+    if (busy.current) return
+    busy.current = true
     const problems = [...parsed.errors]
     let added = 0
     for (const e of parsed.entries) {
@@ -472,11 +512,17 @@ function RosterImport({
         problems.push(`Rugnummer ${e.number} (${e.name}) bestaat al in dit team en is overgeslagen.`)
         continue
       }
-      await run(() => repo.addPlayer({ teamId, ...e }))
-      added++
+      try {
+        await repo.addPlayer({ teamId, ...e })
+        added++
+      } catch (err) {
+        problems.push(`Rugnummer ${e.number} (${e.name}): ${errorMessage(err)}`)
+      }
     }
     setReport([`${added} speler${added === 1 ? '' : 's'} toegevoegd.`, ...problems])
-    if (problems.length === parsed.errors.length) setText('')
+    // The report below says what was skipped; the text box starts empty again.
+    setText('')
+    busy.current = false
   }
 
   return (
@@ -508,6 +554,14 @@ function RosterImport({
           <span className="text-sm text-amber-700">{parsed.errors.length} regel(s) met fout</span>
         )}
       </div>
+      {/* Say which lines are wrong before importing: with only bad lines the button stays disabled. */}
+      {parsed.errors.length > 0 && (
+        <ul className="mt-2 list-disc pl-5 text-sm text-amber-700">
+          {parsed.errors.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
       {report.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-sm text-slate-700" role="status">
           {report.map((r) => (

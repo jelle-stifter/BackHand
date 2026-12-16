@@ -7,6 +7,8 @@ export const TODO_LABEL: Record<TodoField, string> = {
   schutter: 'schutter',
   assist: 'assist',
   positie: 'positie',
+  fouled: 'op wie de fout was',
+  fouler: 'wie de fout maakte',
 }
 
 /**
@@ -14,7 +16,7 @@ export const TODO_LABEL: Record<TodoField, string> = {
  * are still empty. Filling them in (live history or report) clears the mark.
  */
 export function missingFields(
-  a: Pick<Action, 'todo' | 'playerId' | 'staffId' | 'goalkeeperId' | 'shooterId' | 'assistId' | 'position'>,
+  a: Pick<Action, 'todo' | 'playerId' | 'staffId' | 'goalkeeperId' | 'shooterId' | 'assistId' | 'position' | 'fouledId' | 'foulerId'>,
 ): TodoField[] {
   return (a.todo ?? []).filter((f) =>
     f === 'speler'
@@ -25,7 +27,11 @@ export function missingFields(
           ? !a.assistId
           : f === 'positie'
             ? !a.position
-            : !a.shooterId,
+            : f === 'fouled'
+              ? !a.fouledId
+              : f === 'fouler'
+                ? !a.foulerId
+                : !a.shooterId,
   )
 }
 

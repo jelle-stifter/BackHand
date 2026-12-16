@@ -1,18 +1,16 @@
 import { useState } from 'react'
 import ActionEditor from '../ActionEditor'
+import Overlay from '../Overlay'
 import { ACTION_META, CARD_COLORS, SCORING_TYPES } from '../../lib/actions'
 import { byTime, missingFields, runningScores, TODO_LABEL } from '../../lib/history'
 import { ownTeamId } from '../../lib/ownTeam'
 import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
-import type { Action, ActionType, Match, Player } from '../../types'
+import type { StaffMember, Action, ActionType, Match, Player } from '../../types'
 
 /** Clear names for the history (the report keeps the short names). */
 const LABEL: Partial<Record<ActionType, string>> = {
   goal: 'Doelpunt',
-  penalty_goal: '7 meter doelpunt',
-  penalty_miss: '7 meter niet op doel',
-  penalty_saved: '7 meter gestopt',
   shot: 'Miss',
   save: 'Stop',
 }
@@ -29,6 +27,7 @@ export default function LiveHistory({
   players,
   colorOf,
   teamLabel,
+  staff = [],
 }: {
   match: Match
   actions: Action[]
@@ -37,13 +36,15 @@ export default function LiveHistory({
   colorOf: (teamId: string) => string
   /** Short team name per team id. */
   teamLabel: (teamId: string) => string
+  /** Staff of both teams: they can get cards and suspensions too. */
+  staff?: StaffMember[]
 }) {
   const [editing, setEditing] = useState<Action | null>(null)
   const scores = runningScores(actions, match.homeTeamId, match.awayTeamId)
   const rows = byTime(actions).reverse()
   const who = (a: Action) => {
     const p = players.find((x) => x.id === a.playerId)
-    return p ? `#${p.number} ${p.name}` : ''
+    return p ? `#${p.number} ${p.name}` : (staff.find((s) => s.id === a.staffId)?.name ?? '')
   }
 
   /** Our keeper in goal at a 7 meter of the opponent. */
@@ -54,8 +55,8 @@ export default function LiveHistory({
   }
 
   return (
-    <aside className="flex min-h-0 flex-col rounded-xl bg-black/25 p-2" aria-label="Actiegeschiedenis">
-      <h3 className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">Geschiedenis</h3>
+    <aside className="flex min-h-0 flex-1 flex-col rounded-xl bg-black/25 p-2" aria-label="Actiegeschiedenis">
+      <h3 className="mb-1 px-1 text-xs font-bold uppercase tracking-wide text-white/60">Geschiedenis <span className="font-normal normal-case tracking-normal">· gespeelde tijd</span></h3>
       {rows.length === 0 ? (
         <p className="px-1 text-sm text-white/50">Nog geen acties</p>
       ) : (
@@ -73,7 +74,8 @@ export default function LiveHistory({
                   className="w-full rounded-md py-1.5 pl-2.5 pr-2 text-left hover:brightness-125"
                   style={{ background: `${color}38`, borderLeft: `6px solid ${color}` }}
                 >
-                  <span className="flex items-center gap-2">
+                  {/* The name of the action gets its own line: next to team and score it was cut off ("Ond…"). */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span
                       className="shrink-0 rounded px-1.5 text-xs font-extrabold"
                       style={{ background: color, color: textOn(color) }}
@@ -82,17 +84,17 @@ export default function LiveHistory({
                     </span>
                     {CARD_COLORS[a.type] ? (
                       <span
-                        className="min-w-0 flex-1 truncate rounded px-1.5 text-sm font-bold"
+                        className="order-last min-w-0 basis-full truncate rounded px-1.5 text-sm font-bold"
                         style={{ background: CARD_COLORS[a.type]!.bg, color: CARD_COLORS[a.type]!.fg }}
                       >
                         {labelOf(a.type)}
                       </span>
                     ) : (
-                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{labelOf(a.type)}</span>
+                      <span className="order-last min-w-0 basis-full truncate text-sm font-bold">{labelOf(a.type)}</span>
                     )}
                     {s && (
                       <span
-                        className={`shrink-0 text-sm tabular-nums ${goal ? 'font-extrabold text-white' : 'text-white/50'}`}
+                        className={`ml-auto shrink-0 text-sm tabular-nums ${goal ? 'font-extrabold text-white' : 'text-white/50'}`}
                       >
                         {s.home}–{s.away}
                       </span>
@@ -122,19 +124,14 @@ export default function LiveHistory({
       )}
 
       {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Actie aanpassen"
-        >
-          <div className="w-full max-w-xl rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
+        <Overlay label="Actie aanpassen" onClose={() => setEditing(null)}>
+          <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#1f2124] p-4 text-white shadow-2xl">
             <h2 className="mb-3 text-xl font-bold">
               Actie aanpassen · <span className="tabular-nums">{formatClock(editing.matchClockMs)}</span>
             </h2>
             <ActionEditor action={editing} match={match} players={players} dark onClose={() => setEditing(null)} />
           </div>
-        </div>
+        </Overlay>
       )}
     </aside>
   )

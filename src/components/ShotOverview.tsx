@@ -9,7 +9,7 @@ const RED = '#dc2626'
 const colorOf = (s: ShotRecord) => (s.outcome === 'goal' ? BLACK : RED)
 
 /** Alle schoten over elkaar op het halve veld (doel bovenaan) en in het doel van 3x3 vakken. */
-export function ShotPicture({ shots, label }: { shots: ShotRecord[]; label: string }) {
+export function ShotPicture({ shots, label, compact = false }: { shots: ShotRecord[]; label: string; compact?: boolean }) {
   const pts = (list: { x: number; y: number }[]) => list.map((p) => `${p.x * W},${p.y * H}`).join(' ')
   // Zwart bovenop rood, zodat een doelpunt nooit onder een stop verdwijnt.
   const ordered = [...shots].sort((a, b) => Number(a.outcome === 'goal') - Number(b.outcome === 'goal'))
@@ -27,7 +27,10 @@ export function ShotPicture({ shots, label }: { shots: ShotRecord[]; label: stri
       return { s, cx, cy }
     })
   return (
-    <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,26rem)_14rem]">
+    <div
+      className={compact ? undefined : 'grid items-start gap-4 sm:grid-cols-[minmax(0,26rem)_14rem]'}
+      style={compact ? { display: 'grid', gridTemplateColumns: 'minmax(0,3fr) minmax(0,2fr)', gap: '2mm', alignItems: 'center' } : undefined}
+    >
       <svg
         viewBox={VB}
         role="img"
@@ -78,7 +81,7 @@ export function ShotPicture({ shots, label }: { shots: ShotRecord[]; label: stri
             </circle>
           ))}
         </svg>
-        <p className="mt-1 text-center text-xs text-slate-500">Doel, gezien vanuit de schutter</p>
+        {!compact && <p className="mt-1 text-center text-xs text-slate-500">Doel, gezien vanuit de schutter</p>}
       </div>
     </div>
   )
@@ -147,7 +150,7 @@ export default function ShotOverview({
         <h3 className="section-title">{heading}</h3>
         <div className="text-sm font-semibold tabular-nums" aria-live="polite">
           {sum.total} schot{sum.total === 1 ? '' : 'en'} ·{' '}
-          <span style={{ color: BLACK }}>{sum.goals} goal{sum.goals === 1 ? '' : 's'}</span> ·{' '}
+          <span>{sum.goals} doelpunt{sum.goals === 1 ? '' : 'en'}</span> ·{' '}
           <span style={{ color: RED }}>{sum.stops} gestopt</span> · <span style={{ color: RED }}>{sum.misses} naast</span>
         </div>
       </div>

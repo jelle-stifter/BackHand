@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { db } from '../db/schema'
 import { repo } from '../db/repo'
 import { applyDetails, secondScreenShot, secondScreenType } from './secondScreen'
@@ -49,6 +49,18 @@ describe('tweede scherm: schotkaart terug in de actie', () => {
     expect(a.goalCell).toBe(4)
   })
 
+  it('overschrijft een latere verbetering in het rapport niet bij opnieuw verbinden', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) })
+    const act = await goal()
+    const d = { id: act.id, kind: 'doel', status: 'saved', details: { corner: 2 } }
+    await applyDetails(d)
+    await repo.updateAction(act.id, { goalCell: 7 })
+    await applyDetails(d)
+    expect((await get(act.id)).goalCell).toBe(7)
+    vi.unstubAllGlobals()
+  })
+
   it('negeert het proefformulier, ongeldige waarden en onbekende id\'s', async () => {
     const act = await goal()
     await applyDetails({ id: act.id, status: 'saved', details: { corner: 4 } }) // zonder kind
@@ -81,6 +93,17 @@ describe('tweede scherm: schotkaart terug in de actie', () => {
     const s = secondScreenShot({ type: 'save', teamId: 'HVM', playerId: 'hk', shooterId: 'e9', position: 'RO' }, { x: 0.1, y: 0.1 }, 'HVM', players)
     expect(s).toEqual({ number: 9, label: 'Gestopt (tegen)', shooter: POSITION_POINT.RO })
     expect(secondScreenShot({ type: 'penalty_saved', teamId: 'EHV', playerId: 'e9' }, {}, 'HVM', players)?.label).toBe('7m gestopt (tegen)')
+  })
+
+  it('geeft de naam van de speler mee, behalve een standaardnaam of lege naam', () => {
+    const named = [
+      { id: 'a', number: 7, teamId: 'HVM', name: 'Sem Bakker' },
+      { id: 'b', number: 9, teamId: 'EHV', name: 'Speler 9' },
+      { id: 'c', number: 4, teamId: 'EHV', name: '  ' },
+    ]
+    expect(secondScreenShot({ type: 'goal', teamId: 'HVM', playerId: 'a' }, {}, 'HVM', named)?.name).toBe('Sem Bakker')
+    expect(secondScreenShot({ type: 'goal', teamId: 'EHV', playerId: 'b' }, {}, 'HVM', named)?.name).toBeUndefined()
+    expect(secondScreenShot({ type: 'goal', teamId: 'EHV', playerId: 'c' }, {}, 'HVM', named)?.name).toBeUndefined()
   })
 
   it('zonder bekende schutter, of zonder schot, geen bericht', () => {

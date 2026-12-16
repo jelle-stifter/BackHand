@@ -777,3 +777,10 @@ Open: app\site, USB/microSD en commits niet bijgewerkt.
   * Echt naar PDF geprint (Chrome): rapport 2 pagina's A4 staand, schotbeelden 2 pagina's A4 staand (demo: veld + penalty).
   * Geen horizontale scroll op 375 px bij alle schermen, geen consolefouten (alleen WebSocket :8080 zonder poc-server, bestaand).
   app\site opnieuw bijgewerkt; niet gecommit.
+
+2026-12-16 Gepusht + update-instructie
+- Commit 0463695 op origin/poc-ipad (alles van vandaag + eerdere testrondes + app\site). Niet meegenomen: .playwright-mcp, EHV-HVM test PDF's, app.zip, REVIEW.txt, bugs.txt.
+- UPDATE-BIJ-OOM.txt (nieuw, alleen lokaal, niet gecommit): stappen voor oom (git pull, Start Backhand.bat, Ctrl+Shift+R) en voor Jelle (bouwen/pushen).
+- PROJECT-SAMENVATTING.txt: Netlify is de reclamesite, niet de app.
+- Open: microSD/usb niet bijgewerkt; main niet bijgewerkt (alleen poc-ipad).
+- 2026-12-16: Jelle gebruikt alleen main (poc-ipad niet). poc-ipad samengevoegd in main en gepusht; UPDATE-BIJ-OOM.txt naar main.

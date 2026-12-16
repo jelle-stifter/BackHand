@@ -303,10 +303,11 @@ export async function pullAll(
     const free = (table: string, id: string) => !pending.has(`${table}:${id}`)
     const runningHere = matchesScoredHere(await db.matches.toArray(), loadMemberships().uid)
 
+    // The server only knows the name: short name and staff of this device must survive the download.
+    const incoming = teams.filter((t) => free('teams', t.id))
+    const here = await db.teams.bulkGet(incoming.map((t) => t.id))
     await db.teams.bulkPut(
-      teams
-        .filter((t) => free('teams', t.id))
-        .map((t) => ({ id: t.id, name: t.name, schemaVersion: SCHEMA_VERSION })),
+      incoming.map((t, i) => ({ ...here[i], id: t.id, name: t.name, schemaVersion: SCHEMA_VERSION })),
     )
     await db.players.bulkPut(players.filter((p) => free('players', p.id)).map((p) => p.data))
     await db.matches.bulkPut(

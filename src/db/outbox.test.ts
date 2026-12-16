@@ -1,16 +1,16 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PivotalDB, remoteTransactions, tracking } from './schema'
+import { BackhandDB, remoteTransactions, tracking } from './schema'
 import { createRepo } from './repo'
 
-let db: PivotalDB
+let db: BackhandDB
 let repo: ReturnType<typeof createRepo>
 const original = tracking.enabled
 
 beforeEach(() => {
   tracking.enabled = () => true
-  db = new PivotalDB(`outbox-${Math.random()}`)
+  db = new BackhandDB(`outbox-${Math.random()}`)
   repo = createRepo(db)
 })
 

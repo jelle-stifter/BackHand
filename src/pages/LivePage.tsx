@@ -25,7 +25,7 @@ import {
 } from '../lib/clock'
 import type { FlowSpec } from '../lib/flows'
 import { foulCardRows, topScorerRows } from '../lib/live'
-import { matchColors, textOn } from '../lib/teamColors'
+import { needsOutline, matchColors, textOn } from '../lib/teamColors'
 import {
   opponentTeamId,
   ownSide,
@@ -172,7 +172,7 @@ function PadButton({
       onClick={onClick}
       disabled={disabled}
       style={{ background: color, color: textColor ?? textOn(color) }}
-      className={`min-h-[56px] rounded-xl px-2 text-base font-bold leading-tight shadow-sm transition active:scale-[0.97] disabled:opacity-40 sm:text-lg ${className}`}
+      className={`min-h-[56px] rounded-xl px-0.5 text-base font-bold leading-tight shadow-sm transition active:scale-[0.97] disabled:opacity-40 sm:text-lg xl:text-base 2xl:text-lg ${className}`}
     >
       {children}
     </button>
@@ -216,13 +216,14 @@ function LiveScreen({
 
   // Tell others that I am scoring (advisory lock, refreshed while this screen is open).
   useEffect(() => {
-    if (!uid) return
+    // A finished match is only looked at: do not claim it.
+    if (!uid || match.finishedAt) return
     const claim = () =>
       void repo.updateMatch(match.id, { liveBy: uid, liveByName: myName, liveAt: Date.now() })
     claim()
     const id = setInterval(claim, 30_000)
     return () => clearInterval(id)
-  }, [uid, myName, match.id])
+  }, [uid, myName, match.id, match.finishedAt])
 
   // A toast disappears by itself.
   useEffect(() => {
@@ -241,13 +242,16 @@ function LiveScreen({
   useEffect(() => {
     if (clock.running && ended) {
       clock.release()
+      // The screen may have been closed when it hit 0:00: keep the moment it really did.
+      const left = periodStartMs(period) + HALF_MS - match.clockMs
+      const endedAt = Math.min(Date.now(), (match.clockStartedAt ?? Date.now()) + left)
       void repo.updateMatch(match.id, {
         clockMs: periodStartMs(period) + HALF_MS,
         clockStartedAt: undefined,
-        periodEnds: withPeriodEnd(match.periodEnds, period, Date.now()),
+        periodEnds: withPeriodEnd(match.periodEnds, period, endedAt),
       })
     }
-  }, [clock, ended, match.id, match.periodEnds, period])
+  }, [clock, ended, match.id, match.periodEnds, match.clockMs, match.clockStartedAt, period])
 
   const ownId = ownTeamId(match)
   const oppId = opponentTeamId(match)
@@ -402,10 +406,10 @@ function LiveScreen({
               Fouten last
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <PadButton color={BUTTON_GREY} className="!text-xs sm:!text-sm" onClick={() => start(single('own', 'bad_pass'))}>
+              <PadButton color={BUTTON_GREY} className="!text-xs sm:!text-sm xl:!text-xs 2xl:!text-sm" onClick={() => start(single('own', 'bad_pass'))}>
                 Passfout
               </PadButton>
-              <PadButton color={BUTTON_GREY} className="!text-xs sm:!text-sm" onClick={() => start(single('own', 'technical_foul'))}>
+              <PadButton color={BUTTON_GREY} className="!text-xs sm:!text-sm xl:!text-xs 2xl:!text-sm" onClick={() => start(single('own', 'technical_foul'))}>
                 Technische fout
               </PadButton>
               <PadButton color={BUTTON_GREY} className="col-span-2 !text-xs sm:!text-sm" onClick={() => start(single('own', 'interception'))}>
@@ -458,7 +462,7 @@ function LiveScreen({
     const count = timeoutsInPeriod(match.timeouts, sideTeamId(side), period)
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
-        <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: color }} />
+        <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: color, boxShadow: needsOutline(color) ? '0 0 0 1.5px #9ca3af' : undefined }} />
         <span className="min-w-0 flex-1 basis-[calc(100%-1.25rem)] truncate">
           {t?.name ?? '?'} <span className="font-normal text-white/60">· {side === 'home' ? 'Thuis' : 'Uit'}</span>
         </span>
@@ -493,6 +497,7 @@ function LiveScreen({
         {/* Far left: history of the actions */}
         <div className="order-5 col-span-2 flex max-h-96 min-h-0 min-w-0 flex-col lg:order-1 lg:col-span-1 lg:max-h-none">
           <LiveHistory
+            staff={teams.flatMap((t) => t.staff ?? [])}
             match={match}
             actions={actions}
             players={players}
@@ -663,6 +668,7 @@ function LiveScreen({
             own={foulCardRows(actions, ownId)}
             players={players}
             actions={actions}
+            format={match.format}
             colors={{ own: colors.own.main, opp: colors.opp.main }}
           />
         </div>

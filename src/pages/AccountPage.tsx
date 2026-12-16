@@ -470,7 +470,10 @@ function TeamCard({
                 )}
                 <button
                   type="button"
-                  onClick={() => act(() => removeMember(m.teamId, x.userId))}
+                  onClick={() => {
+                    if (confirm(`${x.name} uit ${m.teamName} verwijderen?`))
+                      void act(() => removeMember(m.teamId, x.userId))
+                  }}
                   className="min-h-11 rounded-lg px-3 text-red-700"
                 >
                   Verwijderen

@@ -13,6 +13,7 @@
   var presence = { laptop: 0 }
   var openId = null // formulier dat nu open staat
   var form = null // waarden van het open formulier
+  var drafts = {} // id -> half ingevuld formulier, als je even een andere goal opent
 
   var statusEl = document.getElementById('status')
   var formArea = document.getElementById('formArea')
@@ -144,7 +145,7 @@
 
   function buildShotCard(g) {
     var init = g.init || {}
-    if (!effData(g)) form.shooter = init.shooter || null
+    if (!effData(g) && !drafts[g.id]) form.shooter = init.shooter || null
     formArea.classList.add('shotcard')
     var cols = Poc.el('div', { class: 'doelcols' })
     var left = Poc.el('div')
@@ -244,8 +245,11 @@
     redraw()
   }
 
+  var shownAt = 0 // wanneer het huidige formulier verscheen
+
   function buildForm(g) {
-    var d = effData(g) || {}
+    shownAt = Date.now()
+    var d = drafts[g.id] || effData(g) || {}
     form = { position: d.position, corner: d.corner, attackType: d.attackType, assist: d.assist,
              shooter: d.shooter, bounce: d.bounce, path: d.path || [], note: d.note || '' }
     formArea.classList.remove('shotcard')
@@ -325,6 +329,8 @@
   }
 
   function finish(id, status) {
+    // De tweede tik van een dubbele tik mag de volgende goal niet meteen opslaan.
+    if (Date.now() - shownAt < 600) return
     var data = {}
     ;['position', 'corner', 'attackType', 'assist'].forEach(function (k) { if (form[k] !== undefined) data[k] = form[k] })
     if (goals[id] && goals[id].kind === 'doel') {
@@ -333,6 +339,7 @@
       data.path = form.path && form.path.length > 1 ? thin(form.path, 300) : null
       data.note = (form.note || '').trim()
     }
+    delete drafts[id]
     submits[id] = { status: status, data: data }
     Poc.saveJson(SUBMIT_KEY, submits)
     link.send({ t: 'submit', id: id, status: status, data: data })
@@ -349,6 +356,7 @@
   }
 
   function openGoal(id) {
+    if (openId && form) drafts[openId] = form
     openId = id
     buildForm(goals[id])
     renderLists()

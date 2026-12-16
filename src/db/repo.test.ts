@@ -1,13 +1,13 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { PivotalDB } from './schema'
+import { BackhandDB } from './schema'
 import { createRepo } from './repo'
 
-let db: PivotalDB
+let db: BackhandDB
 let repo: ReturnType<typeof createRepo>
 
 beforeEach(() => {
-  db = new PivotalDB(`test-${Math.random()}`)
+  db = new BackhandDB(`test-${Math.random()}`)
   repo = createRepo(db)
 })
 

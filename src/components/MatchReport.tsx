@@ -40,7 +40,7 @@ export default function MatchReport({
   const colorOf = (id: string) => (id === match.homeTeamId ? colors.home : colors.away)
   const result = score(actions, match.homeTeamId, match.awayTeamId)
   const periods = scoreByPeriod(actions, match.homeTeamId, match.awayTeamId, match.format)
-  const axis = timelineAxis(match)
+  const axis = timelineAxis(match, actions)
   const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId, axis.startMs)
   const lead = biggestLead(timeline)
   const totals = playerTotals(actions)

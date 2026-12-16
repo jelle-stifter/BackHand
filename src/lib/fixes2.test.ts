@@ -39,8 +39,8 @@ describe('7m: wie de fout kreeg en wie hem maakte', () => {
 })
 
 describe('directe rode kaart', () => {
-  it('geeft 2 minuten', () => {
-    expect(activePenalties([act('H', 'p7', 'red_card')], 70_000)).toHaveLength(1)
+  it('geeft geen 2 minuten', () => {
+    expect(activePenalties([act('H', 'p7', 'red_card')], 70_000)).toEqual([])
   })
   it('telt niet dubbel naast 2 minuten op hetzelfde moment of in dezelfde invoer', () => {
     const together = [act('H', 'p7', 'suspension'), act('H', 'p7', 'red_card', { matchClockMs: 63_000 })]

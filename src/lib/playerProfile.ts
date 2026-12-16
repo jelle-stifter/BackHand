@@ -57,7 +57,9 @@ export function playerProfile(actions: Action[], playerId: string): PlayerProfil
       a.assistId === playerId ||
       a.fouledId === playerId ||
       a.foulerId === playerId ||
-      a.goalkeeperId === playerId
+      a.goalkeeperId === playerId ||
+      // A shot of this player that was stopped or blocked.
+      a.shooterId === playerId
     )
       matchIds.add(a.matchId)
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 /**
  * Window on top of the live screen. It starts below the menu bar (so its title
- * never hides behind it), takes the focus and closes with Escape.
+ * never hides behind it), keeps the focus inside and closes with Escape.
  */
 export default function Overlay({
   label,
@@ -26,6 +26,18 @@ export default function Overlay({
     if (!ref.current?.contains(document.activeElement)) ref.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close.current()
+      if (e.key !== 'Tab' || !ref.current) return
+      // Tab must not reach the buttons behind the window.
+      const items = [
+        ...ref.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+        ),
+      ]
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      const edge = e.shiftKey ? at <= 0 : at === -1 || at === items.length - 1
+      if (!edge || items.length === 0) return
+      e.preventDefault()
+      items[e.shiftKey ? items.length - 1 : 0].focus()
     }
     window.addEventListener('keydown', onKey)
     return () => {

@@ -26,13 +26,14 @@ export const keepServerTransactions = new WeakSet<object>()
 /** Swappable in tests; in the app: only track when this device has online teams. */
 export const tracking = { enabled: hasOnlineTeams }
 
-export class PivotalDB extends Dexie {
+export class BackhandDB extends Dexie {
   teams!: EntityTable<Team, 'id'>
   players!: EntityTable<Player, 'id'>
   matches!: EntityTable<Match, 'id'>
   actions!: EntityTable<Action, 'id'>
   outbox!: EntityTable<OutboxEntry, 'key'>
 
+  // The IndexedDB name stays 'pivotal' (old app name): renaming it would hide all data already stored on devices.
   constructor(name = 'pivotal') {
     super(name)
     this.version(1).stores({
@@ -91,4 +92,4 @@ export class PivotalDB extends Dexie {
   }
 }
 
-export const db = new PivotalDB()
+export const db = new BackhandDB()

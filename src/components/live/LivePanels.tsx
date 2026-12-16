@@ -3,10 +3,11 @@ import { formatPenaltyTimes, type ActivePenalty } from '../../lib/clock'
 import { ACTION_META, CARD_COLORS } from '../../lib/actions'
 import { playerFoulActions, type FoulCardRow, type ScorerRow } from '../../lib/live'
 import { formatClock } from '../../lib/time'
+import { periodLabel } from '../../lib/periods'
 import { textOn } from '../../lib/teamColors'
 import PlayerShotsDialog from './PlayerShotsDialog'
 import Overlay from '../Overlay'
-import type { Action, Player, Team } from '../../types'
+import type { Action, MatchFormat, Player, Team } from '../../types'
 
 function ScorerList({
   title,
@@ -225,11 +226,13 @@ function FoulDetail({
   player,
   color,
   actions,
+  format,
   onClose,
 }: {
   player: Player | undefined
   color: string
   actions: Action[]
+  format: MatchFormat
   onClose: () => void
 }) {
   const kinds = [...new Set(actions.map((a) => a.type))]
@@ -272,7 +275,7 @@ function FoulDetail({
                 >
                   <span className="tabular-nums opacity-70">{formatClock(a.matchClockMs)}</span>
                   <span className="font-semibold">{ACTION_META[a.type].label}</span>
-                  <span className="ml-auto text-xs opacity-60">{a.period}e helft</span>
+                  <span className="ml-auto text-xs opacity-60">{periodLabel(format, a.period)}</span>
                 </li>
               ))}
             </ul>
@@ -290,11 +293,13 @@ export function FoulsPanel({
   players,
   actions,
   colors,
+  format,
 }: {
   opponent: FoulCardRow[]
   own: FoulCardRow[]
   players: Player[]
   actions: Action[]
+  format: MatchFormat
   colors: { own: string; opp: string }
 }) {
   const [picked, setPicked] = useState<string | null>(null)
@@ -312,6 +317,7 @@ export function FoulsPanel({
           player={pickedPlayer}
           color={pickedPlayer && own.some((r) => r.playerId === picked) ? colors.own : colors.opp}
           actions={playerFoulActions(actions, picked)}
+          format={format}
           onClose={() => setPicked(null)}
         />
       )}

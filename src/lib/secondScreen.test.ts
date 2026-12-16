@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { db } from '../db/schema'
 import { repo } from '../db/repo'
 import { applyDetails, secondScreenShot, secondScreenType } from './secondScreen'
@@ -47,6 +47,18 @@ describe('tweede scherm: schotkaart terug in de actie', () => {
     expect(a.bounce).toBeUndefined()
     expect(a.note).toBeUndefined()
     expect(a.goalCell).toBe(4)
+  })
+
+  it('overschrijft een latere verbetering in het rapport niet bij opnieuw verbinden', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) })
+    const act = await goal()
+    const d = { id: act.id, kind: 'doel', status: 'saved', details: { corner: 2 } }
+    await applyDetails(d)
+    await repo.updateAction(act.id, { goalCell: 7 })
+    await applyDetails(d)
+    expect((await get(act.id)).goalCell).toBe(7)
+    vi.unstubAllGlobals()
   })
 
   it('negeert het proefformulier, ongeldige waarden en onbekende id\'s', async () => {

@@ -54,6 +54,16 @@ export function textOn(hex: string): '#000000' | '#ffffff' {
 }
 
 /** A lighter variant of a colour (for lines and accents on dark backgrounds). */
+/** Black, navy or white disappear against a dark or white card: draw an edge around them. */
+export function needsOutline(hex: string | undefined): boolean {
+  return isHex(hex) && (contrastRatio(hex, '#1f2937') < 2 || contrastRatio(hex, '#ffffff') < 1.5)
+}
+
+/** Heat colour on the light court; a white team would be invisible there. */
+export function heatColorFor(hex: string): string {
+  return isHex(hex) && contrastRatio(hex, '#f3f4f6') < 1.3 ? '#6b7280' : hex
+}
+
 export function lighten(hex: string, amount = 0.55): string {
   const [r, g, b] = channels(hex).map((c) => Math.round(c + (255 - c) * amount))
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`

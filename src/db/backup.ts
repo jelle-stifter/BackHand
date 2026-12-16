@@ -1,9 +1,9 @@
 import Dexie from 'dexie'
-import { keepServerTransactions, type PivotalDB } from './schema'
+import { keepServerTransactions, type BackhandDB } from './schema'
 import { SCHEMA_VERSION, type Action, type Match, type Player, type Team } from '../types'
 
 export interface Backup {
-  app: 'pivotal'
+  app: 'backhand'
   schemaVersion: number
   exportedAt: string
   teams: Team[]
@@ -12,7 +12,7 @@ export interface Backup {
   actions: Action[]
 }
 
-export async function createBackup(db: PivotalDB, now = new Date()): Promise<Backup> {
+export async function createBackup(db: BackhandDB, now = new Date()): Promise<Backup> {
   const [teams, players, matches, actions] = await Promise.all([
     db.teams.toArray(),
     db.players.toArray(),
@@ -20,7 +20,7 @@ export async function createBackup(db: PivotalDB, now = new Date()): Promise<Bac
     db.actions.toArray(),
   ])
   return {
-    app: 'pivotal',
+    app: 'backhand',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: now.toISOString(),
     teams,
@@ -55,12 +55,12 @@ export function parseBackup(text: string): Backup {
   } catch {
     throw new Error('Dit is geen geldig back-upbestand (geen JSON).')
   }
-  if (!isObj(data) || data.app !== 'pivotal')
+  if (!isObj(data) || (data.app !== 'backhand' && data.app !== 'pivotal'))
     throw new Error('Dit bestand is geen Backhand-back-up.')
   if (typeof data.schemaVersion !== 'number' || data.schemaVersion > SCHEMA_VERSION)
     throw new Error('Deze back-up komt van een nieuwere versie van Backhand.')
   return {
-    app: 'pivotal',
+    app: 'backhand',
     schemaVersion: data.schemaVersion,
     exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '',
     teams: rows(data, 'teams', ['id', 'name']) as unknown as Team[],
@@ -71,7 +71,7 @@ export function parseBackup(text: string): Backup {
 }
 
 /** Replaces everything in the database with the backup, atomically. */
-export async function restoreBackup(db: PivotalDB, backup: Backup) {
+export async function restoreBackup(db: BackhandDB, backup: Backup) {
   await db.transaction('rw', db.teams, db.players, db.matches, db.actions, async () => {
     keepServerTransactions.add(Dexie.currentTransaction as object)
     await Promise.all([

@@ -1,4 +1,5 @@
-import { Fragment, useState, type FormEvent } from 'react'
+import { byDateTime } from '../lib/season'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { useNow } from '../hooks/useNow'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
@@ -46,7 +47,7 @@ function ColorPicker({
             className="h-11 w-11 rounded-full border border-slate-300"
             style={{
               background: c.hex,
-              outline: value === c.hex ? '3px solid #111827' : 'none',
+              outline: value === c.hex ? '3px solid var(--ink)' : 'none',
               outlineOffset: 2,
             }}
           />
@@ -70,7 +71,7 @@ function formatDate(iso: string) {
 export default function MatchesPage() {
   const teams = useLiveQuery(() => db.teams.orderBy('name').toArray(), [])
   const matches = useLiveQuery(
-    () => db.matches.orderBy('date').reverse().toArray(),
+    async () => (await db.matches.toArray()).sort((a, b) => byDateTime(b, a)),
     [],
   )
   const actions = useLiveQuery(() => db.actions.toArray(), [])
@@ -91,11 +92,14 @@ export default function MatchesPage() {
   const [prepId, setPrepId] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  // A double click on "Wedstrijd aanmaken" makes one match and shows no error.
+  const creating = useRef(false)
 
   const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? '?'
 
   async function create(e: FormEvent) {
     e.preventDefault()
+    if (creating.current) return
     setError('')
     if (!homeId || !awayId) return setError('Kies een thuis- en een uitteam.')
     if (!date) return setError('Kies een datum.')
@@ -104,6 +108,7 @@ export default function MatchesPage() {
       !confirm('De teamkleuren lijken erg op elkaar. Ben je zeker?')
     )
       return
+    creating.current = true
     try {
       await repo.addMatch({
         homeTeamId: homeId,
@@ -119,7 +124,9 @@ export default function MatchesPage() {
       setAwayId('')
       setLocation('')
       setTime('')
+      setTimeout(() => (creating.current = false), 600)
     } catch (err) {
+      creating.current = false
       setError(err instanceof Error ? err.message : 'Er ging iets mis')
     }
   }
@@ -363,7 +370,11 @@ export default function MatchesPage() {
                         )}
                       </td>
                       <td className="text-center font-semibold tabular-nums">
-                        {s.home} – {s.away}
+                        {matchStarted(m, (actions ?? []).filter((a) => a.matchId === m.id).length) ? (
+                          `${s.home} – ${s.away}`
+                        ) : (
+                          <span className="font-normal text-slate-500">nog niet gespeeld</span>
+                        )}
                       </td>
                       {oldFormat && <td>{m.format === 2 ? '2 helften' : '3 derden'}</td>}
                       <td className="text-slate-600 [overflow-wrap:anywhere]">{m.location ?? ''}</td>

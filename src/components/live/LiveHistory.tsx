@@ -6,7 +6,7 @@ import { byTime, missingFields, runningScores, TODO_LABEL } from '../../lib/hist
 import { ownTeamId } from '../../lib/ownTeam'
 import { formatClock } from '../../lib/time'
 import { textOn } from '../../lib/teamColors'
-import type { Action, ActionType, Match, Player } from '../../types'
+import type { StaffMember, Action, ActionType, Match, Player } from '../../types'
 
 /** Clear names for the history (the report keeps the short names). */
 const LABEL: Partial<Record<ActionType, string>> = {
@@ -27,6 +27,7 @@ export default function LiveHistory({
   players,
   colorOf,
   teamLabel,
+  staff = [],
 }: {
   match: Match
   actions: Action[]
@@ -35,13 +36,15 @@ export default function LiveHistory({
   colorOf: (teamId: string) => string
   /** Short team name per team id. */
   teamLabel: (teamId: string) => string
+  /** Staff of both teams: they can get cards and suspensions too. */
+  staff?: StaffMember[]
 }) {
   const [editing, setEditing] = useState<Action | null>(null)
   const scores = runningScores(actions, match.homeTeamId, match.awayTeamId)
   const rows = byTime(actions).reverse()
   const who = (a: Action) => {
     const p = players.find((x) => x.id === a.playerId)
-    return p ? `#${p.number} ${p.name}` : ''
+    return p ? `#${p.number} ${p.name}` : (staff.find((s) => s.id === a.staffId)?.name ?? '')
   }
 
   /** Our keeper in goal at a 7 meter of the opponent. */
@@ -71,7 +74,8 @@ export default function LiveHistory({
                   className="w-full rounded-md py-1.5 pl-2.5 pr-2 text-left hover:brightness-125"
                   style={{ background: `${color}38`, borderLeft: `6px solid ${color}` }}
                 >
-                  <span className="flex items-center gap-2">
+                  {/* The name of the action gets its own line: next to team and score it was cut off ("Ond…"). */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span
                       className="shrink-0 rounded px-1.5 text-xs font-extrabold"
                       style={{ background: color, color: textOn(color) }}
@@ -80,17 +84,17 @@ export default function LiveHistory({
                     </span>
                     {CARD_COLORS[a.type] ? (
                       <span
-                        className="min-w-0 flex-1 truncate rounded px-1.5 text-sm font-bold"
+                        className="order-last min-w-0 basis-full truncate rounded px-1.5 text-sm font-bold"
                         style={{ background: CARD_COLORS[a.type]!.bg, color: CARD_COLORS[a.type]!.fg }}
                       >
                         {labelOf(a.type)}
                       </span>
                     ) : (
-                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{labelOf(a.type)}</span>
+                      <span className="order-last min-w-0 basis-full truncate text-sm font-bold">{labelOf(a.type)}</span>
                     )}
                     {s && (
                       <span
-                        className={`shrink-0 text-sm tabular-nums ${goal ? 'font-extrabold text-white' : 'text-white/50'}`}
+                        className={`ml-auto shrink-0 text-sm tabular-nums ${goal ? 'font-extrabold text-white' : 'text-white/50'}`}
                       >
                         {s.home}–{s.away}
                       </span>

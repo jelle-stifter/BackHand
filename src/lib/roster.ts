@@ -36,6 +36,11 @@ export function parseRoster(text: string): RosterParse {
 
     const number = Number(parts[0].replace(/^#/, ''))
     const name = parts[1] ?? ''
+    // An empty number cell (";Jan") must not silently become shirt number 0.
+    if (parts[0].replace(/^#/, '') === '') {
+      if (parts.some((p, j) => j > 0 && p)) errors.push(`Regel ${i + 1}: rugnummer (0-99) en naam zijn verplicht.`)
+      return
+    }
     if (parts[0] !== '' && !Number.isInteger(number)) {
       // A header row like "nr;naam" is skipped silently.
       if (entries.length === 0 && errors.length === 0) return

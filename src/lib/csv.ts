@@ -225,7 +225,7 @@ const slugify = (s: string) =>
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
-/** e.g. pivotal-seizoen-2020-2021-Lions-2.csv or ...-alle-seizoenen.csv */
+/** e.g. backhand-seizoen-2020-2021-Lions-2.csv or ...-alle-seizoenen.csv */
 export function seasonFileName(season: string | undefined, teamName?: string): string {
   return ['backhand', 'seizoen', season ?? 'alle-seizoenen', teamName ? slugify(teamName) : '']
     .filter(Boolean)

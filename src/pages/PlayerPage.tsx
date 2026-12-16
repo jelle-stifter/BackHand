@@ -1,3 +1,4 @@
+import { byDateTime } from '../lib/season'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
@@ -53,11 +54,11 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
   const matchIds = profile.matchIds
   const played = matches
     .filter((m) => matchIds.includes(m.id))
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => byDateTime(b, a))
 
   const gk = goalkeeperStats(actions, [player.id])[0]
   const isKeeper =
-    player.isGoalkeeper || gk.saves + gk.goalsConceded + gk.penaltySaves > 0
+    player.isGoalkeeper || gk.saves + gk.goalsConceded + gk.penaltySaves + gk.penaltyGoalsConceded > 0
 
   const shown = type === '' ? own : own.filter((a) => a.type === type)
   const positioned = shown.filter(hasPosition)
@@ -119,7 +120,7 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
           <div className="tile">
             <div className="tile-label">Assists</div>
             <div className="tile-value">{totals.assist}</div>
-            <div className="tile-sub">{totals.turnover + totals.bad_pass} balverlies</div>
+            <div className="tile-sub">{profile.turnovers} balverlies</div>
           </div>
         )}
       </section>
@@ -261,7 +262,7 @@ export default function PlayerPage({ playerId }: { playerId: string }) {
                     <td className="text-right tabular-nums">{totalGoals(t)}</td>
                     <td className="text-right tabular-nums">{formatPercentage(shotPercentage(t))}</td>
                     <td className="text-right tabular-nums">{t.assist}</td>
-                    <td className="text-right tabular-nums">{t.turnover + t.bad_pass}</td>
+                    <td className="text-right tabular-nums">{t.turnover + t.bad_pass + t.technical_foul}</td>
                     <td className="text-right tabular-nums">{t.save}</td>
                     <td className="text-right">
                       <a href={`#/stats/${m.id}`} className="text-sm font-semibold underline">

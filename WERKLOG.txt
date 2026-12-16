@@ -627,3 +627,153 @@ UPDATE 8 DECEMBER 2026 (nacht) - Testronde 5 (contrast licht en donker)
   doelvakken per keeper (doel blijft wit, tekst donker, "raak/schoten"), standvakje bij Nog invullen.
 - Bestanden: index.css (--brand-text), GoalGrid, ShotOverview, ReportSections, MatchReport/SheetPage, app/site.
 - Getest: build, 354 unit tests, automatische contrastmeting op alle schermen.
+
+
+UPDATE 8 DECEMBER 2026 - Naam Pivotal -> Backhand
+- Wat: oude naam vervangen in code (klasse BackhandDB), package.json/package-lock.json en docs; projectmap hernoemen van
+  Pivotal naar Backhand. Nieuwe back-ups hebben app "backhand"; oude back-ups ("pivotal") worden nog ingelezen.
+- Bewust niet gewijzigd: de IndexedDB-naam 'pivotal' (src/db/schema.ts), anders is opgeslagen data op apparaten niet
+  meer zichtbaar. Oude logbestanden in .playwright-mcp en app.zip zijn niet aangepast.
+- Bestanden: src/db/*, src/lib/csv.ts, package*.json, CLAUDE.md, PROJECT-SAMENVATTING.txt, Scope.txt, REVIEW.txt.
+- Getest: build, 355 unit tests. microSD/usbstick niet bijgewerkt (niet aangesloten).
+- Open: app\site nog niet vervangen door de nieuwe dist, nog niet gecommit/gepusht (wacht op akkoord).
+UPDATE 8 DECEMBER 2026 - Testronde /app-tester (29 punten opgelost, 5 rondes)
+Waarom: alle fouten zoeken die een gebruiker kan merken.
+Wat:
+- Dubbel klikken/tikken: geen dubbel rugnummer, team, wedstrijd of timeout; tweede tik beantwoordt niet de volgende
+  vraag op het live-scherm; spelerslijst importeren telt alleen wat echt is toegevoegd.
+- Actie van type veranderen: geen "Nog invullen" meer dat niet in te vullen is; nooit assist op eigen doelpunt.
+- Nieuw nummer tegenstander als laatste stap: melding en tweede scherm kennen de speler.
+- Teams: foute positie blijft niet staan, Enter slaat op, gekozen team leesbaar in donker thema, naam/positie
+  leesbaar op telefoon, een kolom op tablet staand.
+- Live: geschiedenis toont de volledige actienaam, Tab blijft in het venster, beeindigde wedstrijd claimt het
+  live-slot niet, juiste naam van de periode bij fouten.
+- Rapport: notities bewaard bij terugknop; telefoonweergave (stand, vergelijking, keuzeknoppen).
+- Wedstrijdenlijst als blokken tot 1100 px breed (tablet).
+- Overig: lid verwijderen vraagt bevestiging, keeper met alleen 7m-tegengoals op spelerspagina, verouderde teksten
+  (Overzicht, Statistieken, README), tabel 320 px.
+Bestanden: src/db/repo.ts, src/db/repoRaces.test.ts (nieuw), src/index.css, src/pages/*, src/components/*, README.md.
+Getest: npm run build ok, npm test 360/360, oxlint alleen de 5 oude waarschuwingen, browser (320-1440 px, licht en
+donker, offline, rapport 2 paginas, back-up terugzetten).
+Niet getest: Supabase inloggen/sync, echte tablet/iPad/Pi, vingertekenen.
+Open: app\site niet vervangen, niet gecommit of gepusht (wacht op akkoord).
+
+UPDATE 8 DECEMBER 2026 - Rode kaart geeft geen 2 minuten meer
+- Wat: directe rode kaart komt niet meer in de 2-minutenlijst; de speler is alleen uit de wedstrijd (blijft in de
+  spelerkeuze rood gemarkeerd). 3e keer 2 minuten: de 2 minuten lopen wel, met rode kaart erbij.
+- Waarom: wens van Jelle (draait de eerdere keuze "directe rode kaart geeft 2 minuten" terug).
+- Bestanden: src/lib/clock.ts, src/lib/fixes2.test.ts (verwachting aangepast aan de nieuwe regel).
+- Open: officiele IHF-regel 16:8 geeft bij diskwalificatie wel 2 min met een speler minder; zo nodig "2 Min" apart
+  aantikken. app\site niet vervangen, niet gecommit.
+
+UPDATE 8 DECEMBER 2026 - Promovideo gemaakt
+- Wat: staande video van 20 s over de app, met muziek (skill brag-slim), in "Claude Code Apps\brag-output"
+  (brag.mp4, brag.jpg, share-copy.txt). Echte schermen met verzonnen team- en spelersnamen.
+- Waarom: vraag van Jelle. Bestanden in de app zelf niet aangepast (alleen dit werklog).
+- Open: video noemt backhand.netlify.app; daar staat nog een oudere versie.
+
+UPDATE 8 DECEMBER 2026 - Website voor Backhand
+- Wat: losse Plus-site (een HTML-bestand) in "Claude Code Apps\backhand-website\backhand-plus.html", met echte
+  appschermen (verzonnen namen). Geen reviews, openingsuren of kaart (bestaan niet voor een app).
+- Waarom: vraag van Jelle (/website-builder). App zelf niet aangepast.
+- Open: formulieradres (Formspree), ondernemingsnummer invullen of weghalen, nog niet online gezet.
+
+8 DECEMBER 2026 - Website: knop "Open de app" weg
+- Wat: knop uit menu, hero en balk onderaan op telefoon gehaald. Hero-knop is nu "Bekijk de schermen". Waarom: vraag van Jelle.
+- Bestanden: backhand-website/work/build.py, backhand-website/backhand-plus.html. App niet aangepast.
+
+8 DECEMBER 2026 - Website: promovideo toegevoegd
+- Wat: sectie "Video" onder de woordenband, met link in het menu. Video zit in het HTML-bestand zelf (nu ongeveer 3,7 MB).
+- Waarom: vraag van Jelle. Bestanden: backhand-website/work/build.py, backhand-website/backhand-plus.html. App niet aangepast.
+- Getest: speelt af op 1440, 820 en 390 breed, niets buiten beeld. Geluid niet beluisterd.
+
+8 DECEMBER 2026 - Website: map "online" klaargezet voor Netlify
+- Wat: backhand-website/online/index.html (kopie van backhand-plus.html). Niets online gezet.
+
+8 DECEMBER 2026 - Tweede testronde (/app-tester) over app, poc-ipad en website
+- Wat: opnieuw downloaden wist korte teamnaam en staf niet meer; demo verwijderen laat teams staan die een eigen
+  wedstrijd gebruikt; ongespeelde wedstrijden tellen niet als gelijkspel; veld terug op "Nog invullen" komt in die
+  lijst; actie bewerken volgt het nieuwe type (schutter, keeper); verwijderde speler verdwijnt uit wedstrijden;
+  scoreverloop gebruikt de wedstrijdklok als er meer dan 4 uur tussen zit; eindtijd helft klopt na gesloten scherm;
+  dubbel tikken bij nieuw rugnummer; keeperregel volgt teamfilter; balverlies en aantal wedstrijden op spelerpagina;
+  Nederlandse inlogmeldingen; gewone spelers zien geen bewerkknoppen in het rapport; knopteksten op 1280 breed;
+  score op Overzicht op een regel; invoer van het tweede scherm overschrijft latere verbeteringen niet meer;
+  poc-ipad: server crasht niet meer op "//", half ingevuld formulier blijft bij wisselen; website: gesloten
+  fotovenster niet meer met Tab bereikbaar.
+- Waarom: /app-tester.
+- Bestanden: src (sync, season, analysis, playerProfile, secondScreen, repo, ActionEditor, ShotCard, ReportSections,
+  FlowSheet, MatchReport, LivePage, StatsPage, SeasonPage, SheetPage, PlayerPage, LoginPage, HomePage), tests
+  (fixes3.test.ts, pullTeams.test.ts, secondScreen.test.ts), poc-ipad/server.js en public/ipad.js,
+  backhand-website (backhand-plus.html, online/index.html, work/build.py).
+- Getest: build slaagt, 366 unit tests, poc-test 45/45, browser met demodata (320 t/m 1440, licht en donker).
+  Niet getest: Supabase inloggen en synchroniseren, echte tablet/iPad.
+- Open: app\site, microSD en usb niet bijgewerkt; niet gecommit of gepusht. Website: formulieradres (Formspree)
+  en ondernemingsnummer zijn nog invulvelden; website niet opnieuw online gezet.
+
+8 DECEMBER 2026 - Website: contactformulier en ondernemingsnummer
+- Wat: ondernemingsnummer weggehaald; formulier stuurt via FormSubmit (formsubmit.co) door naar de e-mail van Jelle,
+  in plaats van Formspree.
+- Waarom: vraag van Jelle. Bestanden: backhand-website/backhand-plus.html, online/index.html, work/build.py.
+- Getest: alleen de inhoud van het bestand; geen testbericht verstuurd.
+- Open: online/ opnieuw op Netlify zetten, een testbericht sturen en de activatiemail van FormSubmit bevestigen.
+
+
+--- 2026-12-08 (tweede testronde app-tester) ---
+Wat en waarom (alles wat een gebruiker kan merken):
+- Donker thema: gekozen rij in de statistiektabel was onleesbaar; gekozen spelerknop in Schotbeelden en gekozen teamkleur waren niet te zien. Uitgeschakelde knoppen zien er nu ook uitgeschakeld uit. (src/index.css, MatchesPage.tsx)
+- Dubbelklik op team/speler/tegenstander toevoegen gaf een valse melding "bestaat al". (src/lib/forms.ts, TeamsPage.tsx, MatchPrep.tsx)
+- Staflid verwijderen vraagt nu bevestiging en mag niet als er kaarten of straffen aan hangen. (repo.ts, TeamsPage.tsx)
+- Spelerslijst: regel zonder rugnummer werd stil nummer 0. (roster.ts)
+- Geplande wedstrijd toonde 0 - 0 in Overzicht en Wedstrijden; nu "nog niet gespeeld". (HomePage.tsx, MatchesPage.tsx)
+- Wedstrijden op dezelfde dag stonden niet op tijdstip. (season.ts, HomePage.tsx, MatchesPage.tsx, PlayerPage.tsx)
+- Foutmelding op Teams bleef staan na het kiezen van een ander team. (TeamsPage.tsx)
+- Tweede scherm (poc-ipad): dubbel tikken op Opslaan sloeg ook de volgende goal op, onherroepelijk. (poc-ipad/public/ipad.js)
+- Website (map backhand-website): dicht menu en verborgen balk niet meer met Tab bereikbaar, open menu wel; Tab blijft in de grote foto. (backhand-plus.html, online/index.html, work/build.py)
+Tests: src/lib/fixes4.test.ts en fixes5.test.ts nieuw. Build OK, 370/370 tests, poc-ipad 45/45, BackHand-Pi 20/20.
+Open: app\site en de Pi/USB niet bijgewerkt, niets gecommit; website nog niet geupload. Bij het testen zijn proefdoelpunten van 08-12 in poc-ipad/data/goals.jsonl gekomen.
+
+2026-12-08 (derde testronde)
+Wat en waarom:
+- Teamkleuren die wegvallen in de achtergrond (zwart, marineblauw, donkerrood, donkergroen op donker; wit op licht)
+  krijgen een rand in de vergelijking, het scoreverloop en op het live-scherm; wit is in de heatmap nu grijs.
+- Seizoenspagina: "Wedstr." telt ook wedstrijden waarin een speler alleen een 7 meter kreeg/veroorzaakte of in de
+  goal stond (zoals de spelerspagina al deed).
+- Live-geschiedenis toont de naam van een staflid bij een kaart of 2 minuten (stond op "—").
+- Spelerslijst plakken: foute regels worden meteen met reden getoond (bij alleen foute regels was dat niet te zien).
+Bestanden: src/lib/teamColors.ts, src/lib/season.ts, src/lib/fixes6.test.ts, src/components/CompareBars.tsx,
+src/components/ScoreFlow.tsx, src/components/TeamHeat.tsx, src/components/live/LiveHistory.tsx,
+src/pages/LivePage.tsx, src/pages/TeamsPage.tsx
+Gecontroleerd: build OK, 373/373 tests, oxlint 5 oude waarschuwingen, poc-ipad 45/45, BackHand-Pi 20/20.
+Open: app\site, USB/microSD en commits niet bijgewerkt.
+
+
+== 2026-12-09 Securityronde
+- BackHand-Pi/server.js + public/verbinden.html: wifi-wachtwoord alleen nog in /api/info voor de Pi zelf (loopback); beveiligingskoppen op alle antwoorden.
+- Pivotal: npm audit fix (kritieke cross-spawn weg; 4 moderate dev-tools over, vragen --force).
+- supabase/008_limits.sql NIEUW: groottegrens data, max 100 teams en 5 pending aanmeldingen per gebruiker. NOG UITVOEREN in Supabase SQL Editor.
+- public/_headers (ook in backhand-website/ en online/): security headers voor Netlify. Dist opnieuw gebouwd; app/site en kaart/stick NIET bijgewerkt.
+- Open: pincode op Pi-websocket/shutdown, FormSubmit-token ipv Gmail-adres, CAPTCHA (niet gedaan: account zonder e-mail moet blijven).
+
+2026-12-16 Schotbeelden per speler (PDF) + Stop% in vergelijking
+- Wat: nieuwe knop "Schotbeelden per speler (PDF)" op het Rapport. Print A4 staand, een pagina per soort schot
+  (Uit het veld, Penalty, Break, SMU; soorten zonder schoten worden overgeslagen). Per pagina eerst "Hele team",
+  daarna elke speler van het eigen team met veldbeeld + doelbeeld en doelpunten/schoten, gestopt, naast.
+  Vergelijking op het voorblad heeft nu ook een Stop%-rij (stops / (stops + tegendoelpunten)).
+- Waarom: vraag van de oom van Jelle (schotbeelden per speler en per groep op A4 staand; stop% op het voorblad).
+- Bestanden: src/components/ShotSheets.tsx (nieuw), ShotOverview.tsx (ShotPicture compact), pages/SheetPage.tsx,
+  lib/analysis.ts, index.css.
+- Getest: build OK, 373 tests, bekeken in de browser met demodata (print-weergave). Niet getest: echte print-naar-PDF.
+- Open: "algemene fouten last" van de oom onduidelijk (Fouten en Technische fout stonden al in de vergelijking).
+  app\site, USB/microSD, commit niet bijgewerkt.
+- 2026-12-16: app\site vervangen door nieuwe dist (met PDF-knop schotbeelden). Correctie: backhand.netlify.app is de
+  reclamesite, niet de app; PROJECT-SAMENVATTING.txt noemt dat nog verkeerd. Niet gecommit; microSD/usb niet bijgewerkt.
+- 2026-12-16: vergelijking op het voorblad: rij "Technische fout" heet nu "Fouten last (pass- en technische fouten)",
+  zoals het blok op het live-scherm (telt balverlies + passfout + technische fout). Bestanden: lib/analysis.ts, analysis.test.ts.
+  app\site opnieuw bijgewerkt. Open: bevestigen met oom dat dit zijn "algemene fouten last" is.
+- 2026-12-16 app-tester (2 rondes, nieuwe code + browserronde demodata 1280/375 breed):
+  * Stop% in vergelijking telde 7m-stops niet mee en week af van "Totaal stop%" op de keeperstabel: nu (stops + 7m-stops) / (+ tegendoelpunten incl. 7m). Test in analysis.test.ts.
+  * Schotbeelden-PDF: wedstrijd zonder schoten geeft nu een pagina met melding in plaats van 4 lege pagina's.
+  * Voorblad: schaalschatting +5 mm voor de extra Stop%-rij (reportLayout.ts).
+  * Echt naar PDF geprint (Chrome): rapport 2 pagina's A4 staand, schotbeelden 2 pagina's A4 staand (demo: veld + penalty).
+  * Geen horizontale scroll op 375 px bij alle schermen, geen consolefouten (alleen WebSocket :8080 zonder poc-server, bestaand).
+  app\site opnieuw bijgewerkt; niet gecommit.

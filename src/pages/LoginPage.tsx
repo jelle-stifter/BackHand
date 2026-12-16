@@ -5,6 +5,14 @@ import { supabase } from '../lib/supabase'
 // vast (nep)adres van. Er wordt nooit een mail naar verstuurd.
 const USERNAME_DOMAIN = 'backhand.netlify.app'
 const toEmail = (name: string) => `${name.trim().toLowerCase()}@${USERNAME_DOMAIN}`
+/** Supabase answers in English; give the common cases in Dutch. */
+function dutch(message: string): string {
+  if (message === 'Invalid login credentials') return 'Gebruikersnaam of wachtwoord klopt niet.'
+  if (/already registered/i.test(message)) return 'Deze gebruikersnaam is al in gebruik.'
+  if (/fetch|network|load failed/i.test(message)) return 'Geen verbinding. Controleer je internet en probeer opnieuw.'
+  if (/rate limit|too many/i.test(message)) return 'Te veel pogingen. Wacht even en probeer opnieuw.'
+  return `Inloggen is niet gelukt (${message}).`
+}
 const validUsername = (name: string) => /^[a-z0-9._-]{3,30}$/i.test(name.trim())
 
 export default function LoginPage() {
@@ -21,7 +29,7 @@ export default function LoginPage() {
       options: { redirectTo: window.location.origin },
     })
     if (error) {
-      setError(error.message)
+      setError(dutch(error.message))
       setStatus('error')
     }
   }
@@ -40,11 +48,7 @@ export default function LoginPage() {
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword(creds)
       if (error) {
-        setError(
-          error.message === 'Invalid login credentials'
-            ? 'Gebruikersnaam of wachtwoord klopt niet.'
-            : error.message,
-        )
+        setError(dutch(error.message))
         setStatus('error')
       } else {
         setStatus('idle')
@@ -56,11 +60,7 @@ export default function LoginPage() {
       options: { data: { display_name: username.trim() } },
     })
     if (error) {
-      setError(
-        /already registered/i.test(error.message)
-          ? 'Deze gebruikersnaam is al in gebruik.'
-          : error.message,
-      )
+      setError(dutch(error.message))
       setStatus('error')
     } else if (!data.session) {
       // E-mailbevestiging staat aan in Supabase: eerst de mail bevestigen.
@@ -91,8 +91,7 @@ export default function LoginPage() {
       </p>
       {status === 'confirm' ? (
         <p role="status" className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900">
-          Account gemaakt, maar Supabase vraagt nog e-mailbevestiging. Zet "Confirm email" uit in het
-          Supabase-dashboard en probeer opnieuw.
+          Je account is gemaakt maar nog niet actief. Vraag de beheerder van de app om het te activeren.
         </p>
       ) : (
         <form onSubmit={submit} className="space-y-3">

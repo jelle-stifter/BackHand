@@ -21,6 +21,16 @@ export interface CompareRow {
   lowerIsBetter?: boolean
 }
 
+/**
+ * Stop% van de keepers van `own`: (stops + 7m-stops) / (stops + 7m-stops + tegendoelpunten incl. 7m),
+ * dus gelijk aan "Totaal stop%" op de keeperstabel. Een 7m-stop staat als penalty_saved bij de schutter (`other`).
+ */
+function stopRatio(own: Totals, other: Totals): number | null {
+  const stops = own.save + other.penalty_saved
+  const faced = stops + totalGoals(other)
+  return faced === 0 ? null : stops / faced
+}
+
 /** Side-by-side team numbers for the match header comparison bars. */
 export function compareRows(
   actions: Action[],
@@ -48,13 +58,21 @@ export function compareRows(
       homeText: formatPercentage(sp(h)),
       awayText: formatPercentage(sp(a)),
     },
+    {
+      key: 'stoppct',
+      label: 'Stop%',
+      home: (stopRatio(h, a) ?? 0) * 100,
+      away: (stopRatio(a, h) ?? 0) * 100,
+      homeText: formatPercentage(stopRatio(h, a)),
+      awayText: formatPercentage(stopRatio(a, h)),
+    },
     row('assist', 'Assists', (x) => x.assist),
     row('save', 'Stops', (x) => x.save),
     row('interception', 'Onderscheppingen', (x) => x.interception),
     row('penalty', '7m gekregen', (x) => x.penalty_won),
     row(
       'turnover',
-      'Technische fout',
+      'Fouten last (pass- en technische fouten)',
       (x) => x.turnover + x.bad_pass + x.technical_foul,
       true,
     ),
@@ -113,14 +131,20 @@ export interface TimelineAxis {
   endMs?: number
 }
 
+/** No match lasts longer than this in real time. */
+const MAX_REAL_MATCH_MS = 4 * 60 * 60_000
+
 /** The time axis of the score flow: real time if the start whistle was recorded, else the match clock. */
 export function timelineAxis(
   match: Pick<Match, 'format' | 'startedAt' | 'periodEnds' | 'finishedAt'>,
+  actions: Pick<Action, 'createdAt'>[] = [],
 ): TimelineAxis {
   const start = match.startedAt
-  if (start === undefined) {
-    return { boundaries: match.format === 2 ? [30 * 60_000] : [20 * 60_000, 40 * 60_000] }
-  }
+  const clockAxis = { boundaries: match.format === 2 ? [30 * 60_000] : [20 * 60_000, 40 * 60_000] }
+  if (start === undefined) return clockAxis
+  // Reopened or filled in much later: real time would squash the whole match into one line.
+  const moments = [match.finishedAt, ...(match.periodEnds ?? []), ...actions.map((a) => a.createdAt)]
+  if (moments.some((t) => typeof t === 'number' && t - start > MAX_REAL_MATCH_MS)) return clockAxis
   const ends = match.periodEnds ?? []
   const boundaries = ends
     .slice(0, match.format - 1)

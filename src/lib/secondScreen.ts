@@ -18,6 +18,7 @@ export type SecondScreenStatus = 'uit' | 'verbinden' | 'verbonden' | 'geen verbi
 const KEY_ON = 'backhand.secondScreen.on'
 const KEY_OUT = 'backhand.secondScreen.outbox'
 const KEY_URL = 'backhand.secondScreen.url'
+const KEY_DONE = 'backhand.secondScreen.done' // id -> laatst overgenomen invoer
 // Eerst gewone http (geen certificaat nodig); lukt dat niet, dan https met certificaat. De server luistert op beide.
 const DEFAULT_URLS = ['ws://localhost:8080/ws?role=laptop', 'wss://localhost:8443/ws?role=laptop']
 let urlIndex = 0
@@ -113,6 +114,10 @@ const samePath = (a?: P[], b?: P[]) =>
 export async function applyDetails(g: ServerGoal) {
   if (g.kind !== 'doel' || (g.status !== 'saved' && g.status !== 'later') || !g.details) return
   const d = g.details
+  // De server stuurt bij elke verbinding alles opnieuw. Wat al is overgenomen niet nog eens, anders
+  // verdwijnt wat daarna in het rapport (Bewerk) is verbeterd.
+  const seen = JSON.stringify(d)
+  if (read<Record<string, string>>(KEY_DONE, {})[g.id] === seen) return
   const action = await db.actions.get(g.id)
   if (!action) return
   const patch: Parameters<typeof repo.updateAction>[1] = {}
@@ -142,6 +147,8 @@ export async function applyDetails(g: ServerGoal) {
     else if (!note && action.note) patch.note = undefined
   }
   if (Object.keys(patch).length > 0) await repo.updateAction(g.id, patch)
+  const done = Object.entries(read<Record<string, string>>(KEY_DONE, {})).filter(([id]) => id !== g.id)
+  write(KEY_DONE, Object.fromEntries([...done, [g.id, seen]].slice(-300)))
 }
 
 function onMessage(raw: string) {

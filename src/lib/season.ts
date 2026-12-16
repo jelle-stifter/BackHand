@@ -1,3 +1,4 @@
+import { matchStarted } from './live'
 import { ownSide } from './ownTeam'
 import { playerTotals, score, scoreByPeriod, type Totals } from './stats'
 import type { Action, Match } from '../types'
@@ -6,6 +7,11 @@ import type { Action, Match } from '../types'
  * Handball season runs August to July: 2020-09-12 and 2021-03-01 are both
  * season "2020-2021". Input is an ISO date (yyyy-mm-dd).
  */
+/** Oldest first; matches on the same day follow their start time. */
+export function byDateTime(a: Pick<Match, 'date' | 'time'>, b: Pick<Match, 'date' | 'time'>): number {
+  return a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '')
+}
+
 export function seasonOf(date: string): string {
   const [y, m] = date.split('-').map(Number)
   return m >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`
@@ -35,7 +41,7 @@ export function filterSeasonMatches(
           m.homeTeamId === teamId ||
           m.awayTeamId === teamId),
     )
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort(byDateTime)
 }
 
 export interface PlayerSeasonRow {
@@ -54,7 +60,8 @@ export function seasonPlayerRows(
   // Matches per player: own actions, assists on a goal and stopped shots.
   const played = new Map<string, Set<string>>()
   for (const a of selected)
-    for (const id of [a.playerId, a.assistId, a.type === 'save' || a.type === 'block' ? a.shooterId : undefined]) {
+    // The same fields as on the player page: being fouled or in goal also means you played.
+    for (const id of [a.playerId, a.assistId, a.fouledId, a.foulerId, a.goalkeeperId, a.type === 'save' || a.type === 'block' ? a.shooterId : undefined]) {
       if (!id) continue
       played.set(id, (played.get(id) ?? new Set<string>()).add(a.matchId))
     }
@@ -71,6 +78,8 @@ export type ResultLetter = 'W' | 'G' | 'V' // winst, gelijk, verlies
 export interface MatchResult {
   matchId: string
   date: string
+  /** False for a match that is only planned: no result, not counted in averages. */
+  played: boolean
   homeTeamId: string
   awayTeamId: string
   homeGoals: number
@@ -101,6 +110,7 @@ export function matchResults(
     const r: MatchResult = {
       matchId: m.id,
       date: m.date,
+      played: matchStarted(m, own.length),
       homeTeamId: m.homeTeamId,
       awayTeamId: m.awayTeamId,
       homeGoals: s.home,
@@ -109,7 +119,7 @@ export function matchResults(
       opponentGoals: ownSide(m) === 'home' ? s.away : s.home,
       half,
     }
-    if (teamId !== undefined) {
+    if (teamId !== undefined && r.played) {
       const isHome = m.homeTeamId === teamId
       r.goalsFor = isHome ? s.home : s.away
       r.goalsAgainst = isHome ? s.away : s.home

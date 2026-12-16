@@ -47,13 +47,14 @@ export function TotalsTable({
     return <p className="py-4 text-slate-500">Geen gegevens.</p>
 
   if (compact) {
+    // Less padding on very small phones (320px), else the second team falls off.
     const lines: { key: string; label: string; value: (t: Totals) => string }[] = [
       ...types.map((type) => ({ key: type, label: ACTION_META[type].label, value: (t: Totals) => String(t[type]) })),
       { key: 'goals', label: 'Doelp. totaal', value: (t: Totals) => String(totalGoals(t)) },
       { key: 'pct', label: 'Schot%', value: (t: Totals) => formatPercentage(shotPercentage(t)) },
     ]
     return (
-      <table className="table">
+      <table className="table max-[360px]:[&_td]:px-1 max-[360px]:[&_th]:px-1 [&_th]:[overflow-wrap:anywhere]">
         <thead>
           <tr>
             <th />

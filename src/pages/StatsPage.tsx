@@ -104,7 +104,7 @@ function StatsScreen({
   const matchTeams = [match.homeTeamId, match.awayTeamId]
   const filtered = filterActions(actions, filter)
   const result = score(actions, match.homeTeamId, match.awayTeamId)
-  const axis = timelineAxis(match)
+  const axis = timelineAxis(match, actions)
   const timeline = scoreTimeline(actions, match.homeTeamId, match.awayTeamId, axis.startMs)
   const lead = biggestLead(timeline)
   const scorers = topScorers(actions, 3)
@@ -163,7 +163,10 @@ function StatsScreen({
     // An absent keeper without numbers would only be an empty row.
     (g) => !match.absent?.[g.playerId] || g.saves + g.goalsConceded + g.penaltySaves + g.penaltyGoalsConceded > 0,
   )
-  const unassigned = goalsWithoutKeeper(gkActions)
+  // Goals against the keepers of the chosen team are the goals of the other team.
+  const unassigned = goalsWithoutKeeper(
+    gkActions.filter((a) => filter.teamId === undefined || a.teamId !== filter.teamId),
+  )
 
   // Table 1 (field players): per team, everyone who is not a keeper (a keeper
   // only when there is field data), in team order; follows the filters.
@@ -475,9 +478,9 @@ function StatsScreen({
           </p>
         ) : positioned.length === 0 ? (
           <p className="py-6 text-center text-slate-500">
-            Geen van deze acties heeft een positie. Klik tijdens het
-            registreren op het veld, of voeg achteraf een positie toe bij de
-            actielijst op het live-scherm.
+            Geen van deze acties heeft een positie. Kies tijdens het
+            registreren een positie, of vul ze achteraf in via de
+            geschiedenis op het live-scherm of in het rapport.
           </p>
         ) : (
           <div className="mx-auto max-w-3xl">

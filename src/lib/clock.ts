@@ -114,25 +114,16 @@ export interface ActivePenalty {
 export function activePenalties(
   actions: Pick<
     Action,
-    'id' | 'type' | 'teamId' | 'playerId' | 'staffId' | 'period' | 'matchClockMs' | 'createdAt' | 'groupId'
+    'id' | 'type' | 'teamId' | 'playerId' | 'staffId' | 'period' | 'matchClockMs' | 'createdAt'
   >[],
   nowMs: number,
   carryOver = PENALTY_CARRIES_OVER,
 ): ActivePenalty[] {
   const who_ = (a: { playerId: string; staffId?: string }) => (a.staffId ? `s:${a.staffId}` : `p:${a.playerId}`)
-  const suspensions = actions.filter((a) => a.type === 'suspension')
-  // A direct red card also means 2 minutes with a player less. Not counted again when it
-  // belongs to a suspension (3rd time) or when the coach also tapped "2 Min" for it.
-  const directRed = actions.filter(
-    (a) =>
-      a.type === 'red_card' &&
-      !suspensions.some(
-        (s) =>
-          (a.groupId !== undefined && s.groupId === a.groupId) ||
-          (who_(s) === who_(a) && Math.abs(s.matchClockMs - a.matchClockMs) <= 10_000),
-      ),
-  )
-  const sorted = [...suspensions, ...directRed]
+  // Only real 2-minute suspensions have a timer. A red card does not: that player is
+  // simply out of the match. (A 3rd suspension still runs, it is a suspension itself.)
+  const sorted = actions
+    .filter((a) => a.type === 'suspension')
     .sort((a, b) => a.matchClockMs - b.matchClockMs || a.createdAt - b.createdAt)
   const open = new Map<string, Omit<ActivePenalty, 'remainingMs'>>()
   const blocks: Omit<ActivePenalty, 'remainingMs'>[] = []

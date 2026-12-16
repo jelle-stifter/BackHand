@@ -3,7 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import MatchReport from '../components/MatchReport'
 import ShotOverview from '../components/ShotOverview'
+import ShotSheets from '../components/ShotSheets'
 import { shotRecords } from '../lib/shotMap'
+import { useMatchAccess } from '../hooks/useAccess'
 import { KeeperGoalSection, MatchNotes, ShotsSection, TodoSection } from '../components/ReportSections'
 
 /**
@@ -33,6 +35,9 @@ export default function SheetPage({ matchId }: { matchId: string }) {
     [matchId],
   )
 
+  // A normal player reads the report; changes would never reach the team.
+  const readOnly = useMatchAccess(match) === 'view'
+
   // "Schotbeelden afdrukken": for this one print only the shot pictures are on paper.
   const [printShots, setPrintShots] = useState(false)
   useEffect(() => {
@@ -42,6 +47,16 @@ export default function SheetPage({ matchId }: { matchId: string }) {
     window.print()
     return () => window.removeEventListener('afterprint', done)
   }, [printShots])
+
+  // "Schotbeelden per speler (PDF)": A4 staand, een pagina per soort schot.
+  const [printSheets, setPrintSheets] = useState(false)
+  useEffect(() => {
+    if (!printSheets) return
+    const done = () => setPrintSheets(false)
+    window.addEventListener('afterprint', done, { once: true })
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [printSheets])
 
   if (matches === undefined || !teams || !actions) return null
   if (!match)
@@ -71,18 +86,30 @@ export default function SheetPage({ matchId }: { matchId: string }) {
           <button className="btn" onClick={() => setPrintShots(true)}>
             Schotbeelden afdrukken
           </button>
+          <button className="btn" onClick={() => setPrintSheets(true)}>
+            Schotbeelden per speler (PDF)
+          </button>
           <button className="btn btn-primary" onClick={() => window.print()}>
             Rapport afdrukken
           </button>
         </div>
       </div>
 
-      <div className={printShots ? 'no-print' : undefined}>
+      {printSheets && (
+        <ShotSheets
+          match={match}
+          teamName={teamName}
+          players={players}
+          shots={shotRecords(actions, players)}
+        />
+      )}
+
+      <div className={printShots || printSheets ? 'no-print' : undefined}>
         <MatchReport match={match} teams={teams} players={players} actions={actions} />
       </div>
 
       {/* On screen only: the printed report is exactly two A4 pages. */}
-      <div className={printShots ? undefined : 'no-print'}>
+      <div className={printShots && !printSheets ? undefined : 'no-print'}>
         <ShotOverview
           shots={shotRecords(actions, players)}
           players={players}
@@ -93,17 +120,18 @@ export default function SheetPage({ matchId }: { matchId: string }) {
       </div>
       <div className="no-print space-y-6">
 
-        <TodoSection match={match} actions={actions} players={players} teamName={teamName} />
+        {!readOnly && <TodoSection match={match} actions={actions} players={players} teamName={teamName} />}
 
         <KeeperGoalSection actions={actions} players={players} />
 
-        <MatchNotes match={match} />
+        <MatchNotes match={match} readOnly={readOnly} />
 
         <ShotsSection
           actions={actions}
           players={players}
           teamName={teamName}
           teamIds={[match.homeTeamId, match.awayTeamId]}
+          readOnly={readOnly}
         />
 
         <p className="text-center text-xs text-slate-500">

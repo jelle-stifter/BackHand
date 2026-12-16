@@ -63,10 +63,19 @@ function cleanDetails(d) {
   return out
 }
 
+// Een kromme aanvraag (bv. "//") mag de server niet laten crashen.
+function parseUrl(raw) {
+  try {
+    return new URL(raw, 'http://x')
+  } catch {
+    return new URL('http://x/ongeldig')
+  }
+}
+
 export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert = CERT, key = KEY, plainHttp = TEST_HTTP, httpPort } = {}) {
   const store = openStore(dataDir)
   const handler = (req, res) => {
-    const url = new URL(req.url, 'http://x')
+    const url = parseUrl(req.url)
     const entry = Object.hasOwn(FILES, url.pathname) ? FILES[url.pathname] : null
     if (req.method !== 'GET' || !entry) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
@@ -90,7 +99,7 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, cert
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   const attach = (srv) =>
     srv.on('upgrade', (req, socket, head) => {
-      const url = new URL(req.url, 'http://x')
+      const url = parseUrl(req.url)
       const role = url.searchParams.get('role')
       if (url.pathname !== '/ws' || (role !== 'laptop' && role !== 'ipad')) {
         socket.destroy()

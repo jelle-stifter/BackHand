@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { repo } from '../../db/repo'
 import { announceGoal, secondScreenShot } from '../../lib/secondScreen'
 import { ACTION_META } from '../../lib/actions'
@@ -190,6 +190,14 @@ export default function FlowSheet({
   const [answers, setAnswers] = useState<Answers>(() => applyDeferred(spec, {}, match.deferred))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Opponents added in this flow: `players` does not have them yet when the last step saves.
+  const added = useRef<Player[]>([])
+  const adding = useRef(false)
+  // A double tap must not also answer the next step.
+  const stepShownAt = useRef(0)
+  useEffect(() => {
+    stepShownAt.current = performance.now()
+  }, [answers])
 
   const ownId = ownTeamId(match)
   const oppId = opponentTeamId(match)
@@ -215,6 +223,7 @@ export default function FlowSheet({
 
   async function commit(a: Answers) {
     setBusy(true)
+    const known = [...players, ...added.current.filter((x) => !players.some((p) => p.id === x.id))]
     try {
       const drafts = buildActions(spec, a, {
         matchId: match.id,
@@ -228,12 +237,12 @@ export default function FlowSheet({
       for (const d of drafts) {
         const saved = await repo.logAction({ ...d, clockMs })
         // Elk schot (doelpunt, gestopt, naast, 7m; ook van de tegenstander): het tweede scherm (Pi/iPad) toont de schotkaart.
-        const shot = secondScreenShot(d, saved, ownId, players)
+        const shot = secondScreenShot(d, saved, ownId, known)
         if (shot) announceGoal(saved.id, shot.number, shot.shooter, shot.label, shot.name)
       }
       // The keeper you pick is the keeper on court from now on.
       if (a.keeper && a.keeper !== TODO_ANSWER) await repo.setActiveGoalkeeper(match.id, ownSide(match), a.keeper)
-      const who = players.find((p) => p.id === drafts[0]?.playerId)
+      const who = known.find((p) => p.id === drafts[0]?.playerId)
       const staff = teamOf(drafts[0]?.teamId)?.staff?.find((s) => s.id === drafts[0]?.staffId)
       const redToo = drafts.some((d) => d.type === 'red_card') && spec.kind === 'card'
       onClose(
@@ -280,12 +289,14 @@ export default function FlowSheet({
     setAnswers(next)
   }
 
-  async function addOpponent(n: number) {
+  async function addOpponent(n: number, toValue: (id: string) => string = (id) => id) {
     const check = validateOpponentInput(
       players.filter((p) => p.teamId === oppId).map((p) => p.number),
       String(n),
     )
     if (!check.ok) return setError(check.error)
+    if (adding.current) return
+    adding.current = true
     setError('')
     try {
       const p = await repo.addPlayer({
@@ -295,9 +306,12 @@ export default function FlowSheet({
         position: '',
         isGoalkeeper: false,
       })
-      answer(p.id)
+      added.current.push(p)
+      answer(toValue(p.id))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Toevoegen mislukt')
+    } finally {
+      adding.current = false
     }
   }
 
@@ -412,21 +426,7 @@ export default function FlowSheet({
             items={[...people, ...staff]}
             onPick={answer}
             onAddNumber={
-              s.team === 'opp'
-                ? (n) =>
-                    void repo
-                      .addPlayer({
-                        teamId: oppId,
-                        name: `Speler ${n}`,
-                        number: n,
-                        position: '',
-                        isGoalkeeper: false,
-                      })
-                      .then((p) => answer(`p:${p.id}`))
-                      .catch((e: unknown) =>
-                        setError(e instanceof Error ? e.message : 'Toevoegen mislukt'),
-                      )
-                : undefined
+              s.team === 'opp' ? (n) => void addOpponent(n, (pid) => `p:${pid}`) : undefined
             }
             onTodo={() => answer(TODO_ANSWER)}
           />
@@ -459,7 +459,18 @@ export default function FlowSheet({
           </button>
         </div>
         {error && <p className="mb-2 text-sm font-semibold text-red-300">{error}</p>}
-        {step ? <div key={step.key}>{body(step)}</div> : <p className="py-6 text-center text-white/70">Opslaan…</p>}
+        {step ? (
+          <div
+            key={step.key}
+            onClickCapture={(e) => {
+              if (performance.now() - stepShownAt.current < 300) e.stopPropagation()
+            }}
+          >
+            {body(step)}
+          </div>
+        ) : (
+          <p className="py-6 text-center text-white/70">Opslaan…</p>
+        )}
       </div>
     </Overlay>
   )

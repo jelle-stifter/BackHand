@@ -1,15 +1,15 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { PivotalDB, db as appDb, tracking } from './schema'
+import { BackhandDB, db as appDb, tracking } from './schema'
 import { createRepo } from './repo'
 import { POSITION_POINT } from '../lib/positions'
 
-let db: PivotalDB
+let db: BackhandDB
 let repo: ReturnType<typeof createRepo>
 
 beforeEach(() => {
-  db = new PivotalDB(`test-${Math.random()}`)
+  db = new BackhandDB(`test-${Math.random()}`)
   repo = createRepo(db)
 })
 
@@ -123,7 +123,7 @@ describe('Dexie migration to version 3', () => {
     const wasEnabled = tracking.enabled
     tracking.enabled = () => true
     try {
-      const upgraded = new PivotalDB(name)
+      const upgraded = new BackhandDB(name)
       const m = await upgraded.matches.get('old')
       expect(m).toMatchObject({ ownSide: 'home', format: 3, currentPeriod: 3, clockMs: 5000 })
       await new Promise((r) => setTimeout(r, 20))

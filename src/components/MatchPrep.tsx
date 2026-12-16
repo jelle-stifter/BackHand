@@ -12,6 +12,7 @@ import {
   setPenaltyTaker,
   validateOpponentInput,
 } from '../lib/prep'
+import { ignoreSecondClick } from '../lib/forms'
 import { PLAYER_POSITIONS, normalizePosition } from '../lib/positions'
 import type { AbsenceReason, Match, TodoField } from '../types'
 
@@ -295,7 +296,7 @@ export default function MatchPrep({ match }: { match: Match }) {
             Positie (optioneel)
             <PositionSelect value={pos} label="Positie tegenstander" onChange={setPos} />
           </label>
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary" onClick={ignoreSecondClick}>
             Toevoegen
           </button>
         </form>

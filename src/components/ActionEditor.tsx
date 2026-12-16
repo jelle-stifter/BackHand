@@ -8,7 +8,7 @@ import { repo } from '../db/repo'
 import { ACTION_META, KEEPER_FACED_TYPES } from '../lib/actions'
 import { POSITION_ROWS, positionLabel } from '../lib/positions'
 import { ownTeamId } from '../lib/ownTeam'
-import { ACTION_TYPES, type Action, type ActionType, type Match, type PositionCode, type Player } from '../types'
+import { ACTION_TYPES, type Action, type ActionType, type Match, type PositionCode, type Player, type TodoField } from '../types'
 
 const POSITION_TYPES: ActionType[] = ['goal', 'penalty_goal', 'shot', 'off_target', 'save', 'block']
 /** Stop and block have a shooter (the opponent whose shot was stopped). */
@@ -49,6 +49,13 @@ export default function ActionEditor({
   const [error, setError] = useState('')
   const teams = useLiveQuery(() => db.teams.bulkGet([match.homeTeamId, match.awayTeamId]), [match.homeTeamId, match.awayTeamId])
   const teamChanged = teamId !== action.teamId
+
+  /** A shot on goal gets the keeper on court as default. */
+  function changeType(next: ActionType) {
+    setType(next)
+    if (KEEPER_FACED_TYPES.includes(next) && !KEEPER_FACED_TYPES.includes(type) && !keeperId)
+      setKeeperId(match.activeGoalkeeper[teamId === match.homeTeamId ? 'away' : 'home'] ?? '')
+  }
 
   /** Another team: the chosen people belong to the old one. */
   function changeTeam(next: string) {
@@ -97,6 +104,21 @@ export default function ActionEditor({
   async function save() {
     const matchClockMs = parsedTime()
     if (matchClockMs === null) return
+    // A field set (back) to "Nog invullen" must show up in that list.
+    const todo = new Set<TodoField>(action.todo ?? [])
+    const emptied = (field: TodoField, before: string | undefined, now: string, shown: boolean) => {
+      if (shown && before && !now) todo.add(field)
+    }
+    emptied('speler', action.playerId, playerId, !isStaff)
+    emptied('keeper', action.goalkeeperId, keeperId, faced)
+    emptied('schutter', action.shooterId, shooterId, SHOOTER_TYPES.includes(type))
+    emptied('fouled', action.fouledId, fouledId, hasFoul)
+    emptied('fouler', action.foulerId, foulerId, hasFoul)
+    if (hasAssist) {
+      // Choosing "Geen assist" or a player ends the "nog invullen" of the assist.
+      if (assist === '') todo.add('assist')
+      else todo.delete('assist')
+    }
     try {
       await repo.updateAction(action.id, {
         type,
@@ -114,7 +136,11 @@ export default function ActionEditor({
             }
           : {}),
         ...(faced ? { goalkeeperId: keeperId } : {}),
-        ...(SHOOTER_TYPES.includes(action.type) ? { shooterId: shooterId || undefined } : {}),
+        ...(SHOOTER_TYPES.includes(type)
+          ? { shooterId: shooterId || undefined }
+          : action.shooterId
+            ? { shooterId: undefined }
+            : {}),
         // "Geen" removes a stored position, and with it the spot on the court.
         ...(POSITION_TYPES.includes(type)
           ? position
@@ -124,15 +150,8 @@ export default function ActionEditor({
               : {}
           : {}),
         ...(hasFoul ? { fouledId: fouledId || undefined, foulerId: foulerId || undefined } : {}),
-        ...(hasAssist
-          ? {
-              assistId: assist === '' || assist === '-' ? undefined : assist,
-              // Choosing "Geen assist" or a player ends the "nog invullen" of the assist.
-              todo: ((action.todo ?? []).filter((f) => f !== 'assist' || assist === '').length > 0
-                ? (action.todo ?? []).filter((f) => f !== 'assist' || assist === '')
-                : undefined),
-            }
-          : {}),
+        ...(hasAssist ? { assistId: assist === '' || assist === '-' ? undefined : assist } : {}),
+        todo: todo.size > 0 ? [...todo] : undefined,
       })
       onClose()
     } catch (e) {
@@ -159,7 +178,7 @@ export default function ActionEditor({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={lbl}>
           Type
-          <select className={field} value={type} onChange={(e) => setType(e.target.value as ActionType)}>
+          <select className={field} value={type} onChange={(e) => changeType(e.target.value as ActionType)}>
             {ACTION_TYPES.map((t) => (
               <option key={t} value={t}>
                 {ACTION_META[t].label}
@@ -195,7 +214,7 @@ export default function ActionEditor({
         </label>
         {!isStaff && (
           <label className={lbl}>
-            {action.type === 'save' ? 'Keeper' : action.type === 'block' ? 'Speler die blokte' : 'Speler'}
+            {type === 'save' ? 'Keeper' : type === 'block' ? 'Speler die blokte' : 'Speler'}
             <select className={field} value={playerId} onChange={(e) => setPlayerId(e.target.value)}>
               <option value="">Nog invullen</option>
               {mine.map((p) => (
@@ -220,7 +239,7 @@ export default function ActionEditor({
             </select>
           </label>
         )}
-        {SHOOTER_TYPES.includes(action.type) && (
+        {SHOOTER_TYPES.includes(type) && (
           <label className={lbl}>
             Schutter
             <select className={field} value={shooterId} onChange={(e) => setShooterId(e.target.value)}>

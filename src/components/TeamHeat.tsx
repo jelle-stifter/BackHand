@@ -1,7 +1,7 @@
 import Court, { CourtLegend } from './Court'
 import { heatByTeam, toCourtFrame } from '../lib/heat'
 import { teamAttacksRight } from '../lib/court'
-import { matchColors } from '../lib/teamColors'
+import { heatColorFor, matchColors } from '../lib/teamColors'
 import type { Action, Match } from '../types'
 
 /**
@@ -40,7 +40,7 @@ export default function TeamHeat({
     <div className="space-y-2">
       <Court
         label={label}
-        heatLayers={view === 'heat' ? teams.map((t) => ({ grid: t.grid, color: colorOf(t.teamId) })) : undefined}
+        heatLayers={view === 'heat' ? teams.map((t) => ({ grid: t.grid, color: heatColorFor(colorOf(t.teamId)) })) : undefined}
         dots={dots}
         goalLabels={teams.map((t) => ({
           side: t.attacksRight ? 'r' : 'l',
@@ -57,7 +57,7 @@ export default function TeamHeat({
               <span
                 aria-hidden
                 className="heat-legend-bar"
-                style={{ background: `linear-gradient(to right, ${colorOf(t.teamId)}1a, ${colorOf(t.teamId)})` }}
+                style={{ background: `linear-gradient(to right, ${heatColorFor(colorOf(t.teamId))}1a, ${heatColorFor(colorOf(t.teamId))})` }}
               />
               <span>veel</span>
             </li>
